@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Research Report Generator</title>
+<style>
+  :root { --teal:#0e7c86; --navy:#1b3a5c; --light:#eef5f5; }
+  * { box-sizing:border-box; margin:0; }
+  body { font-family:-apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+         background:linear-gradient(160deg,#f4f8f8 0%,#e2edee 100%);
+         min-height:100vh; display:flex; align-items:center; justify-content:center; }
+  .card { background:#fff; width:min(460px, 92vw); border-radius:12px; padding:34px 36px;
+          box-shadow:0 12px 40px rgba(27,58,92,.14); }
+  .brand { color:var(--teal); font-weight:700; font-size:12px; letter-spacing:.14em; }
+  h1 { color:var(--navy); font-size:22px; margin:6px 0 4px; }
+  p.sub { color:#5a6068; font-size:13px; margin-bottom:24px; }
+  label { display:block; font-size:12px; font-weight:600; color:var(--navy); margin:16px 0 6px; }
+  input[type=text] { width:100%; padding:10px 12px; border:1px solid #cfdadb; border-radius:7px; font-size:14px; }
+  input[type=text]:focus { outline:2px solid var(--teal); border-color:transparent; }
+  .drop { border:1.5px dashed #b6c9ca; border-radius:8px; padding:20px; text-align:center;
+          color:#5a6068; font-size:13px; cursor:pointer; background:var(--light); }
+  .drop.has-file { border-color:var(--teal); color:var(--navy); font-weight:600; }
+  button { width:100%; margin-top:24px; padding:12px; border:0; border-radius:8px;
+           background:var(--navy); color:#fff; font-size:15px; font-weight:600; cursor:pointer; }
+  button:hover:not(:disabled) { background:var(--teal); }
+  button:disabled { opacity:.55; cursor:wait; }
+  #status { margin-top:14px; font-size:13px; min-height:18px; }
+  #status.err { color:#b3261e; } #status.ok { color:#1e7d32; }
+  .hint { font-size:11px; color:#8a8f98; margin-top:6px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">INSIGHT EQUITY RESEARCH</div>
+    <h1>Research Report Generator</h1>
+    <p class="sub">Upload a company results document and get a Geojit-style research report PDF.</p>
+
+    <form id="form">
+      <label for="company">Company name</label>
+      <input type="text" id="company" name="company" placeholder="e.g. ICICI Bank" required />
+
+      <label>Context document</label>
+      <div class="drop" id="drop">Click to choose a file (PDF, TXT, CSV, MD)</div>
+      <input type="file" id="file" accept=".pdf,.txt,.csv,.md,.tsv" hidden />
+      <div class="hint">Quarterly results presentations, filings or exported financials work best.</div>
+
+      <button type="submit" id="go">Generate &amp; Download PDF</button>
+      <div id="status"></div>
+    </form>
+  </div>
+
+<script>
+const drop = document.getElementById('drop');
+const fileInput = document.getElementById('file');
+const status = document.getElementById('status');
+const btn = document.getElementById('go');
+
+drop.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) { drop.textContent = fileInput.files[0].name; drop.classList.add('has-file'); }
+});
+
+document.getElementById('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!fileInput.files[0]) { status.className = 'err'; status.textContent = 'Please choose a document.'; return; }
+  const fd = new FormData();
+  fd.append('company', document.getElementById('company').value);
+  fd.append('document', fileInput.files[0]);
+
+  btn.disabled = true;
+  status.className = ''; status.textContent = 'Extracting financials with AI and building the PDF… (~1 min)';
+  try {
+    const res = await fetch('/generate', { method: 'POST', body: fd });
+    if (!res.ok) {
+      let msg = 'Generation failed.';
+      try { msg = (await res.json()).error || msg; } catch {}
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    const name = (res.headers.get('Content-Disposition') || '').match(/filename="?([^\";]+)/)?.[1]
+                 || 'Research_Report.pdf';
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+    a.click(); URL.revokeObjectURL(a.href);
+    status.className = 'ok'; status.textContent = 'Done — PDF downloaded.';
+  } catch (err) {
+    status.className = 'err'; status.textContent = err.message;
+  } finally { btn.disabled = false; }
+});
+</script>
+</body>
+</html>

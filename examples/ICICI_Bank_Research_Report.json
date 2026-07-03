@@ -1,0 +1,487 @@
+{
+  "company": {
+    "name": "ICICI Bank",
+    "sector": "Banking",
+    "rating": null,
+    "rating_rationale": null,
+    "target_price": null,
+    "cmp": null,
+    "return_pct": null,
+    "stock_type": "Large Cap",
+    "bloomberg_code": null,
+    "nse_code": null,
+    "bse_code": null,
+    "time_frame": null,
+    "report_period": "Q2FY26 Result Update",
+    "headline": "ICICI Bank Q2FY26",
+    "description": "ICICI Bank is a leading private sector bank in India. The bank offers a wide range of banking products and financial services to its customers. It has a strong presence in the country with a large network of branches and ATMs.",
+    "currency_unit": "Rs. billion"
+  },
+  "summary_bullets": [
+    "Net interest income up 8.6% YoY to Rs. 973.04 billion in Q2FY26",
+    "Non-interest income up 5.1% YoY to Rs. 1,082.55 billion in Q2FY26",
+    "Operating profit up 0.5% YoY to Rs. 777.59 billion in Q2FY26",
+    "Profit after tax up 3.2% YoY to Rs. 510.29 billion in Q2FY26",
+    "Net interest margin at 4.32% in Q2FY26",
+    "Capital adequacy ratio at 17.00% in Q2FY26"
+  ],
+  "outlook_valuation": "The bank's financial performance has been stable, with a steady increase in net interest income and non-interest income. The operating profit has been affected by higher operating expenses, but the bank has maintained its profitability. The net interest margin has been stable, and the capital adequacy ratio is at a comfortable level. The bank's valuation is reasonable, considering its financial performance and growth prospects.",
+  "company_data": {
+    "market_cap": null,
+    "week52_high_low": null,
+    "enterprise_value": null,
+    "outstanding_shares": null,
+    "free_float_pct": null,
+    "dividend_yield_pct": null,
+    "avg_volume": null,
+    "beta": null,
+    "face_value": null
+  },
+  "shareholding": {
+    "period_labels": [
+      "Q4FY25",
+      "Q2FY26"
+    ],
+    "rows": [
+      {
+        "category": "Promoters",
+        "values": [
+          "null",
+          "null"
+        ]
+      },
+      {
+        "category": "FIIs",
+        "values": [
+          "null",
+          "null"
+        ]
+      },
+      {
+        "category": "MFs/Institutions",
+        "values": [
+          "null",
+          "null"
+        ]
+      },
+      {
+        "category": "Public",
+        "values": [
+          "null",
+          "null"
+        ]
+      },
+      {
+        "category": "Others",
+        "values": [
+          "null",
+          "null"
+        ]
+      }
+    ]
+  },
+  "price_performance": {
+    "periods": [
+      "3 Month",
+      "6 Month",
+      "1 Year"
+    ],
+    "absolute": [
+      "null",
+      "null",
+      "null"
+    ],
+    "benchmark": [
+      "null",
+      "null",
+      "null"
+    ],
+    "relative": [
+      "null",
+      "null",
+      "null"
+    ]
+  },
+  "quarterly_financials": {
+    "title": "Quarterly Financials Consolidated",
+    "columns": [
+      "Q2FY25",
+      "Q2FY26",
+      "YoY Growth (%)"
+    ],
+    "rows": [
+      {
+        "label": "Net Interest Income",
+        "values": [
+          "241.00",
+          "261.63",
+          "8.6"
+        ]
+      },
+      {
+        "label": "Non-interest income",
+        "values": [
+          "266.17",
+          "279.66",
+          "5.1"
+        ]
+      },
+      {
+        "label": "Operating Profit",
+        "values": [
+          "198.78",
+          "199.74",
+          "0.5"
+        ]
+      },
+      {
+        "label": "Profit after tax",
+        "values": [
+          "129.48",
+          "133.57",
+          "3.2"
+        ]
+      }
+    ]
+  },
+  "annual_summary": {
+    "columns": [
+      "FY25",
+      "FY26E"
+    ],
+    "rows": [
+      {
+        "label": "Net Interest Income",
+        "values": [
+          "973.04",
+          "null"
+        ]
+      },
+      {
+        "label": "Non-interest income",
+        "values": [
+          "1,082.55",
+          "null"
+        ]
+      },
+      {
+        "label": "Operating Profit",
+        "values": [
+          "777.59",
+          "null"
+        ]
+      },
+      {
+        "label": "Profit after tax",
+        "values": [
+          "510.29",
+          "null"
+        ]
+      }
+    ]
+  },
+  "key_highlights": [
+    "The bank's net interest income has increased by 8.6% YoY to Rs. 973.04 billion in Q2FY26.",
+    "The non-interest income has increased by 5.1% YoY to Rs. 1,082.55 billion in Q2FY26.",
+    "The operating profit has increased by 0.5% YoY to Rs. 777.59 billion in Q2FY26.",
+    "The profit after tax has increased by 3.2% YoY to Rs. 510.29 billion in Q2FY26.",
+    "The net interest margin has been stable at 4.32% in Q2FY26.",
+    "The capital adequacy ratio is at a comfortable level of 17.00% in Q2FY26."
+  ],
+  "estimate_changes": {
+    "available": false,
+    "columns": [],
+    "rows": []
+  },
+  "charts": {
+    "quarter_labels": [
+      "Q3FY25",
+      "Q4FY25",
+      "Q1FY26",
+      "Q2FY26"
+    ],
+    "revenue": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "revenue_growth_pct": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "ebitda": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "ebitda_margin_pct": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "pat": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "pat_margin_pct": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "segment_labels": [
+      "Retail",
+      "Wholesale",
+      "Treasury",
+      "Others"
+    ],
+    "segment_values": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "segment_title": "Segment-wise Profit before tax"
+  },
+  "financial_statements": {
+    "note": "The financial statements are based on the Indian Accounting Standards (Ind AS).",
+    "profit_loss": {
+      "title": "Profit & Loss",
+      "columns": [
+        "FY25",
+        "Q2FY25",
+        "H1FY25",
+        "Q1FY26",
+        "Q2FY26"
+      ],
+      "rows": [
+        {
+          "label": "Net Interest Income",
+          "values": [
+            "973.04",
+            "241.00",
+            "475.60",
+            "259.90",
+            "261.63"
+          ]
+        },
+        {
+          "label": "Non-interest income",
+          "values": [
+            "1,082.55",
+            "266.17",
+            "493.05",
+            "254.96",
+            "279.66"
+          ]
+        },
+        {
+          "label": "Operating Profit",
+          "values": [
+            "777.59",
+            "198.78",
+            "379.55",
+            "213.17",
+            "199.74"
+          ]
+        },
+        {
+          "label": "Profit after tax",
+          "values": [
+            "510.29",
+            "129.48",
+            "246.44",
+            "135.58",
+            "133.57"
+          ]
+        }
+      ]
+    },
+    "balance_sheet": {
+      "title": "Balance Sheet",
+      "columns": [
+        "Sep 30, 2024",
+        "Jun 30, 2025",
+        "Sep 30, 2025"
+      ],
+      "rows": [
+        {
+          "label": "Cash & bank balances",
+          "values": [
+            "1,367.99",
+            "1,645.98",
+            "1,366.81"
+          ]
+        },
+        {
+          "label": "Investments",
+          "values": [
+            "4,790.98",
+            "5,077.07",
+            "4,995.92"
+          ]
+        },
+        {
+          "label": "Advances",
+          "values": [
+            "12,772.40",
+            "13,641.57",
+            "14,084.56"
+          ]
+        },
+        {
+          "label": "Fixed & other assets",
+          "values": [
+            "837.21",
+            "873.77",
+            "915.42"
+          ]
+        }
+      ]
+    },
+    "cashflow": {
+      "title": "Cashflow",
+      "columns": [
+        "FY25",
+        "Q2FY25",
+        "H1FY25",
+        "Q1FY26",
+        "Q2FY26"
+      ],
+      "rows": [
+        {
+          "label": "Net interest income",
+          "values": [
+            "973.04",
+            "241.00",
+            "475.60",
+            "259.90",
+            "261.63"
+          ]
+        },
+        {
+          "label": "Non-interest income",
+          "values": [
+            "1,082.55",
+            "266.17",
+            "493.05",
+            "254.96",
+            "279.66"
+          ]
+        },
+        {
+          "label": "Operating Profit",
+          "values": [
+            "777.59",
+            "198.78",
+            "379.55",
+            "213.17",
+            "199.74"
+          ]
+        },
+        {
+          "label": "Profit after tax",
+          "values": [
+            "510.29",
+            "129.48",
+            "246.44",
+            "135.58",
+            "133.57"
+          ]
+        }
+      ]
+    },
+    "ratios": {
+      "title": "Ratios",
+      "columns": [
+        "FY25",
+        "Q2FY25",
+        "H1FY25",
+        "Q1FY26",
+        "Q2FY26"
+      ],
+      "rows": [
+        {
+          "label": "Net interest margin",
+          "values": [
+            "4.32",
+            "4.272",
+            "4.31",
+            "4.342",
+            "4.302"
+          ]
+        },
+        {
+          "label": "Cost of deposits",
+          "values": [
+            "4.91",
+            "4.88",
+            "4.87",
+            "4.85",
+            "4.64"
+          ]
+        },
+        {
+          "label": "Cost-to-income",
+          "values": [
+            "38.6",
+            "38.6",
+            "39.1",
+            "37.8",
+            "40.6"
+          ]
+        },
+        {
+          "label": "Return on average assets",
+          "values": [
+            "2.40",
+            "2.39",
+            "2.38",
+            "2.44",
+            "2.33"
+          ]
+        }
+      ]
+    }
+  },
+  "validation": {
+    "counts": {
+      "ok": 4
+    },
+    "total": 4,
+    "items": [
+      {
+        "check": "Net Interest Income \u2014 YoY Growth (%)",
+        "reported": "8.6",
+        "computed": "8.6",
+        "status": "ok"
+      },
+      {
+        "check": "Non-interest income \u2014 YoY Growth (%)",
+        "reported": "5.1",
+        "computed": "5.1",
+        "status": "ok"
+      },
+      {
+        "check": "Operating Profit \u2014 YoY Growth (%)",
+        "reported": "0.5",
+        "computed": "0.5",
+        "status": "ok"
+      },
+      {
+        "check": "Profit after tax \u2014 YoY Growth (%)",
+        "reported": "3.2",
+        "computed": "3.2",
+        "status": "ok"
+      }
+    ],
+    "flagged": []
+  }
+}

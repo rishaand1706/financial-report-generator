@@ -1,0 +1,181 @@
+"""
+validator.py — Numeric verification layer.
+
+The LLM extracts figures; this module doesn't trust its arithmetic. It:
+  1. re-computes growth percentages in the quarterly table from the underlying
+     value columns and flags rows that don't reconcile,
+  2. computes derived metrics in code (implied return from target vs CMP,
+     chart margin series from the raw revenue/EBITDA/PAT arrays), filling
+     gaps and correcting small inconsistencies,
+  3. records every check in data["validation"], which the PDF renders as a
+     "Data Verification" section.
+
+Statuses:
+  ok         reported value reconciles with recomputation (within tolerance)
+  filled     value was missing; computed in code from raw figures
+  corrected  reported value replaced by the recomputed one
+  mismatch   irreconcilable — left as reported, flagged in the PDF
+  skipped    different basis suspected (e.g. bank NIM vs op-margin) — noted only
+"""
+import re
+
+GROWTH_TOL_PP = 0.8      # tolerance for growth % checks (percentage points)
+MARGIN_TOL_PP = 0.5      # tolerance for margin checks
+BASIS_GUARD_PP = 15.0    # beyond this, assume a different metric basis; don't "correct"
+
+_NUM_RE = re.compile(r"^-?\(?\s*-?[\d,]+(?:\.\d+)?\s*\)?%?$")
+
+
+def parse_num(s):
+    """'7,167' -> 7167.0, '(1,266)' -> -1266.0, '-35.0' -> -35.0; None if not a plain number."""
+    if isinstance(s, (int, float)):
+        return float(s)
+    if not isinstance(s, str):
+        return None
+    t = s.strip().replace("₹", "").replace("Rs.", "").replace("Rs", "").strip()
+    if not t or "bps" in t.lower() or t.lower() in ("null", "none", "na", "n/a", "—", "-"):
+        return None
+    if not _NUM_RE.match(t):
+        return None
+    neg = "(" in t
+    t = t.strip("()%").replace(",", "").strip()
+    try:
+        val = float(t)
+    except ValueError:
+        return None
+    return -abs(val) if neg else val
+
+
+def _growth(cur, prev):
+    if cur is None or prev in (None, 0):
+        return None
+    return (cur / prev - 1.0) * 100.0
+
+
+class Checks:
+    def __init__(self):
+        self.items = []
+
+    def add(self, name, reported, computed, status):
+        fmt = lambda x: "—" if x is None else (f"{x:,.1f}" if isinstance(x, float) else str(x))
+        self.items.append({"check": name, "reported": fmt(reported),
+                           "computed": fmt(computed), "status": status})
+
+    def summary(self):
+        counts = {}
+        for it in self.items:
+            counts[it["status"]] = counts.get(it["status"], 0) + 1
+        return counts
+
+
+# ------------------------------------------------- quarterly growth checks
+
+def _check_quarterly(data, checks):
+    q = data.get("quarterly_financials") or {}
+    cols = [str(c) for c in (q.get("columns") or [])]
+    rows = q.get("rows") or []
+    growth_idx = [i for i, c in enumerate(cols) if re.search(r"yoy|qoq|growth|chg", c, re.I)]
+    value_idx = [i for i in range(len(cols)) if i not in growth_idx]
+    if not growth_idx or len(value_idx) < 2:
+        return
+
+    for row in rows:
+        label = str(row.get("label") or "")
+        if re.search(r"margin|\(%\)|ratio", label, re.I):
+            continue  # margins move in bps; growth math doesn't apply
+        vals = row.get("values") or []
+        nums = {i: parse_num(vals[i]) if i < len(vals) else None for i in range(len(cols))}
+        for gi in growth_idx:
+            reported = nums.get(gi)
+            if reported is None:
+                continue
+            # candidate (current, prior) pairs from the value columns, both orders
+            cands = []
+            for a in value_idx:
+                for b in value_idx:
+                    if a != b:
+                        cands.append(_growth(nums.get(a), nums.get(b)))
+            cands = [g for g in cands if g is not None]
+            if not cands:
+                continue
+            best = min(cands, key=lambda g: abs(g - reported))
+            name = f"{label} — {cols[gi]}"
+            if abs(best - reported) <= max(GROWTH_TOL_PP, abs(reported) * 0.03):
+                checks.add(name, reported, best, "ok")
+            else:
+                checks.add(name, reported, best, "mismatch")
+
+
+# ------------------------------------------------- derived: implied return
+
+def _check_return(data, checks):
+    co = data.get("company") or {}
+    tp, cmp_, rep = parse_num(co.get("target_price")), parse_num(co.get("cmp")), parse_num(co.get("return_pct"))
+    if tp is None or cmp_ in (None, 0):
+        return
+    implied = _growth(tp, cmp_)
+    if rep is None:
+        co["return_pct"] = round(implied, 1)
+        checks.add("Implied return (target vs CMP)", None, implied, "filled")
+    elif abs(implied - rep) <= 1.0:
+        checks.add("Implied return (target vs CMP)", rep, implied, "ok")
+    else:
+        co["return_pct"] = round(implied, 1)
+        checks.add("Implied return (target vs CMP)", rep, implied, "corrected")
+
+
+# ------------------------------------------------- derived: chart margins
+
+def _check_chart_margins(data, checks):
+    ch = data.get("charts") or {}
+    labels = ch.get("quarter_labels") or []
+    rev = ch.get("revenue") or []
+
+    for base_key, margin_key, disp in (("ebitda", "ebitda_margin_pct", "EBITDA margin"),
+                                       ("pat", "pat_margin_pct", "PAT margin")):
+        base = ch.get(base_key) or []
+        margins = list(ch.get(margin_key) or [])
+        margins += [None] * (len(labels) - len(margins))
+        changed = False
+        for i in range(min(len(labels), len(rev), len(base))):
+            r, b = parse_num(rev[i]), parse_num(base[i])
+            if r in (None, 0) or b is None:
+                continue
+            computed = b / r * 100.0
+            reported = parse_num(margins[i]) if i < len(margins) else None
+            name = f"{disp} {labels[i]}"
+            if reported is None:
+                margins[i] = round(computed, 1)
+                changed = True
+                checks.add(name, None, computed, "filled")
+            elif abs(computed - reported) <= MARGIN_TOL_PP:
+                checks.add(name, reported, computed, "ok")
+            elif abs(computed - reported) >= BASIS_GUARD_PP:
+                # reported metric is probably on a different basis (e.g. NIM); leave it
+                checks.add(name, reported, computed, "skipped")
+            else:
+                margins[i] = round(computed, 1)
+                changed = True
+                checks.add(name, reported, computed, "corrected")
+        if changed:
+            ch[margin_key] = margins
+
+
+# ------------------------------------------------------------------ entry
+
+def validate_and_derive(data: dict) -> dict:
+    """Run all checks; attach results at data['validation']."""
+    checks = Checks()
+    _check_quarterly(data, checks)
+    _check_return(data, checks)
+    _check_chart_margins(data, checks)
+
+    counts = checks.summary()
+    data["validation"] = {
+        "counts": counts,
+        "total": len(checks.items),
+        "items": checks.items,
+        # non-ok items surfaced in the PDF
+        "flagged": [it for it in checks.items if it["status"] != "ok"],
+    }
+    return data
