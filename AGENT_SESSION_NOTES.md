@@ -39,6 +39,16 @@ regressions.
 
 ## Changelog (most recent first)
 
+- **DX polish**: `.env.example`, a `Makefile` (`make install-dev`, `make test`,
+  `make run`, `make report`), type hints + docstrings on `charts.py`, and a
+  dedicated `tests/test_charts.py`. Generalized the validator margin check to
+  the annual summary too. **85 tests passing; GitHub Actions CI green on 3.11 &
+  3.12** (verified on the PR).
+- **PR**: opened #1 against `main`
+  (https://github.com/rishaand1706/financial-report-generator/pull/1). Branch
+  was already cleanly based on `origin/main` (0 behind), so no rebase needed.
+- **CI**: `.github/workflows/ci.yml` runs the offline suite on every push/PR.
+
 - **Vercel deploy config** (`api/index.py`, `vercel.json`, `.vercelignore`,
   `DEPLOY.md`): the Flask API runs as a `@vercel/python` serverless function;
   `vercel.json` rewrites only `/api/(.*)` to it, so the owner's Vite frontend

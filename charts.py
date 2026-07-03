@@ -4,10 +4,13 @@ Each function returns None when the data isn't sufficient, so the PDF layer
 can skip missing charts gracefully.
 """
 import io
+from typing import List, Optional, Sequence
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+Number = Optional[float]
 
 TEAL = "#0e7c86"
 NAVY = "#1b3a5c"
@@ -25,8 +28,12 @@ plt.rcParams.update({
 })
 
 
-def _clean(labels, *series):
-    """Keep only positions where at least the first series has a number."""
+def _clean(labels: Sequence, *series: Sequence) -> Optional[List[list]]:
+    """Keep only positions where at least the first series has a number.
+
+    Returns ``[labels, *aligned_series]`` with non-numeric cells set to ``None``,
+    or ``None`` if fewer than two usable data points remain.
+    """
     keep = [i for i, v in enumerate(series[0] or []) if isinstance(v, (int, float))]
     if len(keep) < 2:
         return None
@@ -37,14 +44,17 @@ def _clean(labels, *series):
 
 
 def _fig_to_png(fig) -> bytes:
+    """Serialize a matplotlib figure to PNG bytes and close it."""
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=200, bbox_inches="tight")
     plt.close(fig)
     return buf.getvalue()
 
 
-def bar_line_chart(labels, bars, line, title, bar_label, line_label):
-    """Bars (values) + secondary-axis line (%) — the sample report's core chart style."""
+def bar_line_chart(labels: Sequence, bars: Sequence[Number], line: Sequence[Number],
+                   title: str, bar_label: str, line_label: str) -> Optional[bytes]:
+    """Bars (values) + secondary-axis line (%) — the sample report's core chart
+    style. Returns PNG bytes, or ``None`` when there are too few data points."""
     cleaned = _clean(labels, bars, line)
     if not cleaned:
         return None
@@ -79,7 +89,9 @@ def bar_line_chart(labels, bars, line, title, bar_label, line_label):
     return _fig_to_png(fig)
 
 
-def donut_chart(labels, values, title):
+def donut_chart(labels: Sequence, values: Sequence[Number], title: str) -> Optional[bytes]:
+    """Donut/pie chart of a segment mix. Returns PNG bytes, or ``None`` when
+    fewer than two positive values are available."""
     pairs = [(l, v) for l, v in zip(labels or [], values or []) if isinstance(v, (int, float)) and v > 0]
     if len(pairs) < 2:
         return None
@@ -94,8 +106,12 @@ def donut_chart(labels, values, title):
     return _fig_to_png(fig)
 
 
-def build_all_charts(charts: dict) -> dict:
-    """Return {name: png_bytes} for every chart we can draw from the data."""
+def build_all_charts(charts: Optional[dict]) -> dict:
+    """Return ``{name: png_bytes}`` for every chart we can draw from the data.
+
+    Charts with insufficient data are simply omitted, so the PDF layer can test
+    membership (``if "revenue" in chart_pngs``) and skip missing panels.
+    """
     charts = charts or {}
     labels = charts.get("quarter_labels") or []
     out = {}
