@@ -39,6 +39,18 @@ regressions.
 
 ## Changelog (most recent first)
 
+- **Vercel deploy config** (`api/index.py`, `vercel.json`, `.vercelignore`,
+  `DEPLOY.md`): the Flask API runs as a `@vercel/python` serverless function;
+  `vercel.json` rewrites only `/api/(.*)` to it, so the owner's Vite frontend
+  build is left to Vercel's zero-config detection. Verified the WSGI entrypoint
+  serves `/api/health` and CORS preflight locally.
+  **Not auto-deployed** — the Vercel MCP `deploy_to_vercel` tool only returns
+  instructions to run the `vercel` CLI / use Git integration, and this
+  environment has no `vercel` CLI or `VERCEL_TOKEN`. No Vercel project exists
+  for the repo yet (checked via MCP). Exact deploy steps + the serverless
+  bundle-size caveat are in `DEPLOY.md`. Owner action needed: import the repo
+  at vercel.com/new and set `GROQ_API_KEY` in project env.
+
 - **New report sections (page 4, conditional)**: `report_schema.py` gained
   `investment_positives`, `investment_risks`, `valuation_multiples` (P/E, P/B,
   EV/EBITDA… by year) and `peer_comparison` (peer table). `pdf_template.py`
