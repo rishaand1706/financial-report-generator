@@ -46,6 +46,34 @@ def parse_num(s):
     return -abs(val) if neg else val
 
 
+_DICT_FIELDS = ("company", "company_data", "shareholding", "price_performance",
+                "quarterly_financials", "annual_summary", "estimate_changes",
+                "charts", "financial_statements", "valuation_multiples",
+                "peer_comparison")
+_LIST_FIELDS = ("summary_bullets", "key_highlights", "investment_positives",
+                "investment_risks")
+
+
+def _normalize_shape(data: dict) -> dict:
+    """Coerce top-level container fields to their expected type so a
+    wrong-typed value from the LLM (e.g. a string where a dict is expected)
+    can't crash the checks or the renderer. Mutates and returns ``data``."""
+    if not isinstance(data, dict):
+        return {}
+    for k in _DICT_FIELDS:
+        if k in data and not isinstance(data[k], dict):
+            data[k] = {}
+    for k in _LIST_FIELDS:
+        if k in data and not isinstance(data[k], list):
+            data[k] = []
+    fs = data.get("financial_statements")
+    if isinstance(fs, dict):
+        for sk in ("profit_loss", "balance_sheet", "cashflow", "ratios"):
+            if sk in fs and not isinstance(fs[sk], dict):
+                fs[sk] = {}
+    return data
+
+
 def _growth(cur, prev):
     if cur is None or prev in (None, 0):
         return None
@@ -124,6 +152,99 @@ def _check_return(data, checks):
         checks.add("Implied return (target vs CMP)", rep, implied, "corrected")
 
 
+# ------------------------------------------------- quarterly margin rows
+
+def _find_row(rows, *patterns):
+    """Return the first row whose label matches any regex pattern."""
+    for row in rows:
+        label = str(row.get("label") or "")
+        if any(re.search(p, label, re.I) for p in patterns):
+            return row
+    return None
+
+
+def _row_num(row, idx):
+    vals = (row or {}).get("values") or []
+    return parse_num(vals[idx]) if idx < len(vals) else None
+
+
+def _check_table_margins(block, checks, prefix=""):
+    """Recompute EBITDA/PAT margin rows in a ``{columns, rows}`` table from the
+    underlying Sales and EBITDA/PAT rows, for each value (non-growth) column.
+
+    Works for both the quarterly table (which has YoY/QoQ growth columns) and
+    the annual summary (which usually doesn't). ``prefix`` labels the check.
+    """
+    block = block or {}
+    cols = [str(c) for c in (block.get("columns") or [])]
+    rows = block.get("rows") or []
+    if not cols or not rows:
+        return
+    growth_idx = {i for i, c in enumerate(cols) if re.search(r"yoy|qoq|growth|chg", c, re.I)}
+    value_idx = [i for i in range(len(cols)) if i not in growth_idx]
+
+    sales = _find_row(rows, r"\bsales\b", r"\brevenue\b", r"total income",
+                      r"net interest income", r"\bnii\b")
+    if sales is None:
+        return
+
+    for base_pat, margin_pat, disp in (
+        (r"ebitda(?! margin)|operating profit", r"ebitda margin|operating margin", "EBITDA margin"),
+        (r"(adj\.? )?pat|net profit|net income|profit after tax", r"(pat|net) margin", "PAT margin"),
+    ):
+        base = _find_row(rows, base_pat)
+        margin = _find_row(rows, margin_pat)
+        if base is None or margin is None:
+            continue
+        margin_vals = list(margin.get("values") or [])
+        margin_vals += [None] * (len(cols) - len(margin_vals))
+        changed = False
+        for i in value_idx:
+            s, b = _row_num(sales, i), _row_num(base, i)
+            if s in (None, 0) or b is None:
+                continue
+            computed = b / s * 100.0
+            reported = parse_num(margin_vals[i]) if i < len(margin_vals) else None
+            name = f"{prefix}{disp} — {cols[i]}"
+            if reported is None:
+                margin_vals[i] = f"{computed:.1f}"
+                changed = True
+                checks.add(name, None, computed, "filled")
+            elif abs(computed - reported) <= MARGIN_TOL_PP:
+                checks.add(name, reported, computed, "ok")
+            elif abs(computed - reported) >= BASIS_GUARD_PP:
+                checks.add(name, reported, computed, "skipped")
+            else:
+                margin_vals[i] = f"{computed:.1f}"
+                changed = True
+                checks.add(name, reported, computed, "corrected")
+        if changed:
+            margin["values"] = margin_vals
+
+
+# ------------------------------------------------- rating vs implied upside
+
+_BULLISH = {"BUY", "ACCUMULATE"}
+_BEARISH = {"REDUCE", "SELL"}
+
+
+def _check_rating_consistency(data, checks):
+    """Flag a rating that contradicts the implied upside (e.g. BUY with
+    negative upside, or SELL with positive upside)."""
+    co = data.get("company") or {}
+    rating_raw = co.get("rating")
+    rating = rating_raw.strip().upper() if isinstance(rating_raw, str) else ""
+    ret = parse_num(co.get("return_pct"))
+    if not rating or ret is None:
+        return
+    contradicts = (rating in _BULLISH and ret < -1.0) or (rating in _BEARISH and ret > 1.0)
+    name = f"Rating vs upside ({rating})"
+    if contradicts:
+        checks.add(name, f"{rating} @ {ret:.1f}%", None, "mismatch")
+    else:
+        checks.add(name, f"{rating} @ {ret:.1f}%", None, "ok")
+
+
 # ------------------------------------------------- derived: chart margins
 
 def _check_chart_margins(data, checks):
@@ -165,9 +286,13 @@ def _check_chart_margins(data, checks):
 
 def validate_and_derive(data: dict) -> dict:
     """Run all checks; attach results at data['validation']."""
+    data = _normalize_shape(data)
     checks = Checks()
     _check_quarterly(data, checks)
+    _check_table_margins(data.get("quarterly_financials"), checks)
+    _check_table_margins(data.get("annual_summary"), checks, prefix="Annual ")
     _check_return(data, checks)
+    _check_rating_consistency(data, checks)
     _check_chart_margins(data, checks)
 
     counts = checks.summary()

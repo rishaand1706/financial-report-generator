@@ -23,8 +23,10 @@ static/index.html  ◄── app.py (Flask) ◄── pdf_template.py + charts.p
    estimates → full financial statements + rating criteria + disclaimer.
    `charts.py` (matplotlib) draws revenue / EBITDA / PAT bar+line charts and a
    segment-mix donut.
+   An optional **4th page** (investment rationale, valuation multiples, peer
+   comparison) is appended only when the source document yields that data.
 3. **Missing data** — any field the model can't find is `null` and renders as "—";
-   whole sections (estimate changes, segment chart, etc.) are skipped when empty.
+   whole sections (estimate changes, segment chart, page 4, etc.) are skipped when empty.
 
 ## Where the template fields are defined
 
@@ -57,13 +59,58 @@ Enter a company name, choose a document, click **Generate & Download PDF**.
 
 Also writes the extracted JSON next to the PDF so you can inspect/debug the mapping.
 
+To re-render a PDF from a saved extractor JSON **without calling the LLM**
+(offline; handy when the Groq API is unavailable or for iterating on the
+template):
+
+```bash
+.venv/bin/python generate_report.py --from-json examples/ICICI_Bank_Research_Report.json out.pdf
+```
+
+## HTTP API
+
+The Flask app exposes a small JSON/PDF API (CORS-enabled, so a separately
+hosted single-page frontend can call it):
+
+| Method & path | Body | Returns |
+|---|---|---|
+| `GET /api/health` | — | `{"status":"ok","groq_key_configured":bool}` |
+| `POST /api/generate` | multipart `company`, `document` | `application/pdf` (attachment) |
+| `POST /generate` | same as above | legacy alias of `/api/generate` |
+
+Errors are always JSON: `{"error": "..."}` with `400` (bad input), `413` (file
+too large), `502` (LLM/upstream failure) or `500`.
+
 ## Configuration (env vars / .env)
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `GROQ_API_KEY` | — | required |
+| `GROQ_API_KEY` | — | **required** |
 | `REPORT_MODEL` | `llama-3.3-70b-versatile` | Groq model for extraction |
-| `REPORT_MAX_DOC_CHARS` | `90000` | document truncation (lower it if you hit rate limits) |
+| `REPORT_TPM_LIMIT` | `12000` | tokens/min budget the document is condensed to fit |
+| `REPORT_COMPLETION_TOKENS` | `4000` | max completion tokens requested |
+| `REPORT_MAX_ATTEMPTS` | `4` | retry attempts for transient/rate-limit errors |
+| `REPORT_BACKOFF_SEC` | `3` | base seconds for exponential backoff |
+| `MAX_UPLOAD_MB` | `16` | max upload size accepted by the API |
+| `CORS_ORIGINS` | `*` | allowed CORS origin(s) for the API |
+| `PORT` | `5050` | local dev server port |
+
+## Testing
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest -q
+```
+
+The suite runs entirely offline — it drives validation, chart rendering and PDF
+assembly against the `examples/*.json` fixtures and mocks the Groq call for the
+API tests, so no network or API key is needed. CI runs it on every push/PR
+(`.github/workflows/ci.yml`).
+
+## Deploy
+
+See [`DEPLOY.md`](DEPLOY.md) for deploying the API to Vercel serverless
+(`api/index.py` + `vercel.json`).
 
 ## Tech
 

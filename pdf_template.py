@@ -15,6 +15,7 @@ Missing values render as "—".
 """
 import datetime
 import io
+from xml.sax.saxutils import escape as _xml_escape
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.colors import HexColor, white
@@ -54,6 +55,17 @@ def v(x, dash="—"):
     return str(x)
 
 
+def esc(x) -> str:
+    """XML-escape dynamic text before it is placed in a ReportLab Paragraph.
+
+    ReportLab parses Paragraph strings as mini-XML, so raw '&', '<' or '>' in
+    extracted values (e.g. 'R&D', 'AT&T', 'P/E < 15x') would raise a parser
+    error and crash PDF generation. Intended markup (``<b>``, ``&nbsp;``) is
+    added by the caller *around* the escaped value, so it is preserved.
+    """
+    return _xml_escape("" if x is None else str(x))
+
+
 def _has_values(rows, key="values"):
     """True if any cell in a list of {label, values} rows carries real data."""
     return any(v(cell) != "—" for r in (rows or []) for cell in (r.get(key) or []))
@@ -67,7 +79,7 @@ def _num(x):
 
 
 def rating_color(rating):
-    r = (rating or "").upper()
+    r = str(rating or "").upper()
     if r in ("BUY", "ACCUMULATE"):
         return GREEN
     if r == "HOLD":
@@ -102,7 +114,7 @@ def draw_table(c, x, y_top, data, col_widths, header_bg=NAVY, font_size=6.8,
     """Compact striped data table. Returns height used."""
     if max_rows:
         data = data[:max_rows]
-    rows = [[Paragraph(str(cell), ParagraphStyle(
+    rows = [[Paragraph(esc(cell), ParagraphStyle(
                 "cell", fontName="Helvetica-Bold" if r == 0 else "Helvetica",
                 fontSize=font_size, leading=font_size + 2,
                 textColor=white if r == 0 else HexColor("#222222"),
@@ -135,6 +147,52 @@ def generic_table_data(block, max_rows=None, first_col="", currency=None):
         vals = r.get("values") or []
         vals = (vals + [None] * len(cols))[: len(cols)]
         out.append([v(r.get("label"))] + [v(x) for x in vals])
+    return out
+
+
+def masthead(c, d, right_text=None):
+    """Draw the standard navy masthead band; returns the y just below it."""
+    co = d.get("company") or {}
+    c.setFillColor(NAVY)
+    c.rect(0, PAGE_H - 26, PAGE_W, 26, fill=1, stroke=0)
+    c.setFillColor(white)
+    c.setFont("Helvetica-Bold", 9)
+    c.drawString(M, PAGE_H - 18, BRAND)
+    c.drawRightString(PAGE_W - M, PAGE_H - 18, v(right_text if right_text is not None else co.get("name")))
+    return PAGE_H - 44
+
+
+def two_col_bullets(c, x, y_top, width, left_title, left_items, right_title, right_items):
+    """Render two side-by-side bullet lists (e.g. positives vs risks). Returns
+    the height used (the taller of the two columns)."""
+    gap = 16
+    col_w = (width - gap) / 2
+    cols = [(x, left_title, left_items, GREEN), (x + col_w + gap, right_title, right_items, RED)]
+    used = 0
+    for cx, title, items, color in cols:
+        cy = y_top
+        cy -= section_title(c, title, cx, cy, col_w, color)
+        for it in (items or [])[:6]:
+            cy -= draw_para(c, f"•&nbsp;&nbsp;{esc(it)}", cx, cy, col_w, P_BULLET) + 2
+        used = max(used, y_top - cy)
+    return used
+
+
+def peer_table_data(block, max_rows=8):
+    """Build header+rows for the peer-comparison block ({columns, rows:[{values}]})."""
+    if not block or not block.get("rows"):
+        return None
+    cols = block.get("columns") or []
+    if not cols:  # infer width from the widest row so cells aren't dropped
+        width = max((len(r.get("values") or []) for r in block["rows"]), default=0)
+        if width == 0:
+            return None
+        cols = [""] * width
+    out = [[v(cc) for cc in cols]]
+    for r in block["rows"][:max_rows]:
+        vals = (r.get("values") or [])
+        vals = (vals + [None] * len(cols))[: len(cols)]
+        out.append([v(x) for x in vals])
     return out
 
 
@@ -274,21 +332,21 @@ def draw_page1(c, d):
         ly -= draw_table(c, M, ly, ann, cw, font_size=6.2) + 8
 
     # RIGHT: headline + description + bullets
-    ry -= draw_para(c, v(co.get("headline"), "Result Update"),
+    ry -= draw_para(c, esc(v(co.get("headline"), "Result Update")),
                     right_x, ry, right_w,
                     ParagraphStyle("h", fontName="Helvetica-Bold", fontSize=12.5, leading=15, textColor=TEAL)) + 4
     if co.get("description"):
-        ry -= draw_para(c, f"<b>{co['description']}</b>", right_x, ry, right_w, P_BODY_DARK) + 5
+        ry -= draw_para(c, f"<b>{esc(co['description'])}</b>", right_x, ry, right_w, P_BODY_DARK) + 5
     for b in (d.get("summary_bullets") or [])[:6]:
-        ry -= draw_para(c, f"•&nbsp;&nbsp;{b}", right_x, ry, right_w, P_BULLET) + 1
+        ry -= draw_para(c, f"•&nbsp;&nbsp;{esc(b)}",right_x, ry, right_w, P_BULLET) + 1
     ry -= 6
 
     # RIGHT: outlook & valuation
     if d.get("outlook_valuation"):
         ry -= section_title(c, "Outlook & Valuation", right_x, ry, right_w)
-        ry -= draw_para(c, d["outlook_valuation"], right_x, ry, right_w) + 4
+        ry -= draw_para(c, esc(d["outlook_valuation"]), right_x, ry, right_w) + 4
         if co.get("rating_rationale"):
-            ry -= draw_para(c, f"<b>{co['rating_rationale']}</b>", right_x, ry, right_w, P_BODY_DARK) + 4
+            ry -= draw_para(c, f"<b>{esc(co['rating_rationale'])}</b>", right_x, ry, right_w, P_BODY_DARK) + 4
     ry -= 4
 
     # RIGHT: quarterly financials
@@ -318,7 +376,7 @@ def draw_page2(c, d, chart_pngs):
     body_w = PAGE_W - 2 * M
     y -= section_title(c, "Key Highlights", M, y, body_w)
     for b in (d.get("key_highlights") or ["No highlights extracted."])[:7]:
-        y -= draw_para(c, f"•&nbsp;&nbsp;{b}", M, y, body_w, P_BULLET) + 2
+        y -= draw_para(c, f"•&nbsp;&nbsp;{esc(b)}",M, y, body_w, P_BULLET) + 2
     y -= 10
 
     # charts grid (2 columns)
@@ -432,6 +490,55 @@ def draw_page3(c, d):
     footer(c, 3)
 
 
+# ------------------------------------------------------------------- page 4
+
+def page4_has_content(d):
+    """True if any of the page-4 optional sections carries real data."""
+    if (d.get("investment_positives") or []) or (d.get("investment_risks") or []):
+        return True
+    vm = d.get("valuation_multiples") or {}
+    if vm.get("rows") and _has_values(vm["rows"]):
+        return True
+    pc = d.get("peer_comparison") or {}
+    if pc.get("rows") and any(v(x) != "—" for r in pc["rows"] for x in (r.get("values") or [])):
+        return True
+    return False
+
+
+def draw_page4(c, d):
+    co = d.get("company") or {}
+    y = masthead(c, d)
+    body_w = PAGE_W - 2 * M
+
+    y -= section_title(c, "Investment Rationale", M, y, body_w)
+    pos = d.get("investment_positives") or []
+    risk = d.get("investment_risks") or []
+    if pos or risk:
+        y -= two_col_bullets(c, M, y, body_w, "Key Positives", pos, "Key Risks", risk) + 10
+    else:
+        y -= 6
+
+    # Valuation multiples
+    vm = d.get("valuation_multiples") or {}
+    vdata = generic_table_data(vm, max_rows=10, first_col="Multiple")
+    if vdata and _has_values(vm.get("rows")):
+        y -= section_title(c, "Valuation Multiples", M, y, body_w)
+        ncols = len(vdata[0]) - 1
+        cw = [120] + [(body_w - 120) / max(1, ncols)] * ncols
+        y -= draw_table(c, M, y, vdata, cw) + 14
+
+    # Peer comparison
+    pc = d.get("peer_comparison") or {}
+    pdata = peer_table_data(pc, max_rows=8)
+    if pdata and any(v(x) != "—" for r in pc["rows"] for x in (r.get("values") or [])):
+        y -= section_title(c, "Peer Comparison", M, y, body_w)
+        ncols = len(pdata[0])
+        cw = [body_w * 0.28] + [body_w * 0.72 / max(1, ncols - 1)] * (ncols - 1)
+        y -= draw_table(c, M, y, pdata, cw) + 10
+
+    footer(c, 4)
+
+
 # -------------------------------------------------------------------- entry
 
 def build_pdf(data: dict) -> bytes:
@@ -447,5 +554,8 @@ def build_pdf(data: dict) -> bytes:
     c.showPage()
     draw_page3(c, data)
     c.showPage()
+    if page4_has_content(data):
+        draw_page4(c, data)
+        c.showPage()
     c.save()
     return buf.getvalue()

@@ -1,0 +1,11 @@
+# Keep the serverless bundle lean. Only excludes dev/test artifacts —
+# frontend sources and the backend .py modules are intentionally kept.
+.venv/
+venv/
+__pycache__/
+*.pyc
+tests/
+pytest.ini
+requirements-dev.txt
+examples/*.pdf
+AGENT_SESSION_NOTES.md

@@ -1,0 +1,151 @@
+"""API tests for app.py using Flask's test client.
+
+The Groq call is monkeypatched to return a committed fixture, so the whole
+request/response path (validation, PDF assembly, CORS, error mapping) is
+exercised without any network access.
+"""
+import io
+import json
+import os
+
+import pytest
+
+import app as app_module
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    app_module.app.config.update(TESTING=True)
+    return app_module.app.test_client()
+
+
+@pytest.fixture
+def fake_extract(monkeypatch):
+    with open(os.path.join(ROOT, "examples", "ICICI_Bank_Research_Report.json")) as f:
+        data = json.load(f)
+
+    def _fake(text, company):
+        d = dict(data)
+        d["company"] = dict(d.get("company") or {})
+        d["company"]["name"] = company
+        return d
+
+    monkeypatch.setattr(app_module, "extract_report_data", _fake)
+    return _fake
+
+
+def test_health(client):
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body["status"] == "ok"
+    assert body["groq_key_configured"] is True
+
+
+def test_cors_headers_present(client):
+    r = client.get("/api/health")
+    assert r.headers.get("Access-Control-Allow-Origin") == "*"
+    assert "POST" in r.headers.get("Access-Control-Allow-Methods", "")
+
+
+def test_cors_reflects_allowed_origin(client, monkeypatch):
+    monkeypatch.setattr(app_module, "_ALLOWED_ORIGINS",
+                        {"https://a.example.com", "https://b.example.com"})
+    r = client.get("/api/health", headers={"Origin": "https://b.example.com"})
+    assert r.headers.get("Access-Control-Allow-Origin") == "https://b.example.com"
+    assert "Origin" in r.headers.get("Vary", "")
+
+
+def test_cors_denies_unlisted_origin(client, monkeypatch):
+    monkeypatch.setattr(app_module, "_ALLOWED_ORIGINS", {"https://a.example.com"})
+    r = client.get("/api/health", headers={"Origin": "https://evil.example.com"})
+    # No allow-origin header echoed for a disallowed origin.
+    assert r.headers.get("Access-Control-Allow-Origin") is None
+
+
+def test_preflight_options(client):
+    r = client.open("/api/generate", method="OPTIONS")
+    assert r.status_code == 204
+    assert r.headers.get("Access-Control-Allow-Origin") == "*"
+
+
+def test_generate_requires_company(client):
+    r = client.post("/api/generate", data={"document": (io.BytesIO(b"x"), "d.txt")})
+    assert r.status_code == 400
+    assert "company" in r.get_json()["error"].lower()
+
+
+def test_generate_requires_document(client):
+    r = client.post("/api/generate", data={"company": "ICICI Bank"})
+    assert r.status_code == 400
+
+
+def test_generate_rejects_bad_extension(client, fake_extract):
+    r = client.post("/api/generate", data={
+        "company": "ICICI Bank",
+        "document": (io.BytesIO(b"binary"), "d.exe"),
+    }, content_type="multipart/form-data")
+    assert r.status_code == 400
+    assert "unsupported" in r.get_json()["error"].lower()
+
+
+def test_generate_returns_pdf(client, fake_extract):
+    r = client.post("/api/generate", data={
+        "company": "ICICI Bank",
+        "document": (io.BytesIO(b"Revenue 100 PAT 20"), "d.txt"),
+    }, content_type="multipart/form-data")
+    assert r.status_code == 200
+    assert r.mimetype == "application/pdf"
+    assert r.data[:5] == b"%PDF-"
+    assert "ICICI_Bank" in r.headers.get("Content-Disposition", "")
+
+
+def test_legacy_generate_alias(client, fake_extract):
+    r = client.post("/generate", data={
+        "company": "ICICI Bank",
+        "document": (io.BytesIO(b"Revenue 100"), "d.txt"),
+    }, content_type="multipart/form-data")
+    assert r.status_code == 200
+    assert r.mimetype == "application/pdf"
+
+
+def test_missing_key_returns_500(client, monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    r = client.post("/api/generate", data={
+        "company": "X",
+        "document": (io.BytesIO(b"data"), "d.txt"),
+    }, content_type="multipart/form-data")
+    assert r.status_code == 500
+    assert "GROQ_API_KEY" in r.get_json()["error"]
+
+
+def test_unknown_route_returns_json_404(client):
+    r = client.get("/api/does-not-exist")
+    assert r.status_code == 404
+    assert r.get_json()["error"] == "Not found."
+
+
+def test_wrong_method_returns_json_405(client):
+    r = client.get("/api/generate")  # only POST/OPTIONS allowed
+    assert r.status_code == 405
+    assert "error" in r.get_json()
+
+
+def test_index_serves_something(client):
+    r = client.get("/")
+    assert r.status_code == 200
+
+
+def test_extraction_error_maps_to_502(client, monkeypatch, fake_extract):
+    def _boom(text, company):
+        raise app_module.ExtractionError("upstream down")
+    monkeypatch.setattr(app_module, "extract_report_data", _boom)
+    r = client.post("/api/generate", data={
+        "company": "X",
+        "document": (io.BytesIO(b"data"), "d.txt"),
+    }, content_type="multipart/form-data")
+    assert r.status_code == 502
+    assert "upstream down" in r.get_json()["error"]
