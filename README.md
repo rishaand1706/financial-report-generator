@@ -59,6 +59,14 @@ Enter a company name, choose a document, click **Generate & Download PDF**.
 
 Also writes the extracted JSON next to the PDF so you can inspect/debug the mapping.
 
+To re-render a PDF from a saved extractor JSON **without calling the LLM**
+(offline; handy when the Groq API is unavailable or for iterating on the
+template):
+
+```bash
+.venv/bin/python generate_report.py --from-json examples/ICICI_Bank_Research_Report.json out.pdf
+```
+
 ## HTTP API
 
 The Flask app exposes a small JSON/PDF API (CORS-enabled, so a separately

@@ -90,13 +90,14 @@ def _build_report_pdf(company: str, upload) -> bytes:
     if ext not in ALLOWED_EXTS:
         raise ValueError(f"Unsupported file type '{ext}'. Use PDF, TXT, CSV or MD.")
 
-    with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
-        upload.save(tmp.name)
-        tmp_path = tmp.name
+    fd, tmp_path = tempfile.mkstemp(suffix=ext)
+    os.close(fd)
     try:
+        upload.save(tmp_path)
         text = read_document(tmp_path)
     finally:
-        os.unlink(tmp_path)
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
 
     data = extract_report_data(text, company)
     data = validate_and_derive(data)
