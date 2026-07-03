@@ -1,8 +1,12 @@
-"""
-generate_report.py — CLI: build a report PDF without the web UI.
+"""generate_report.py — build a report PDF without the web UI.
 
 Usage:
+  # Extract from a source document via the LLM, then render:
   .venv/bin/python generate_report.py "ICICI Bank" "path/to/doc.pdf" [out.pdf]
+
+  # Skip the LLM and render straight from a saved extractor JSON (offline;
+  # handy when the Groq API is unavailable or for debugging the mapping):
+  .venv/bin/python generate_report.py --from-json "path/to/data.json" [out.pdf]
 """
 import json
 import sys
@@ -11,22 +15,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from extractor import read_document, extract_report_data
-from validator import validate_and_derive
+from extractor import ExtractionError, extract_report_data, read_document
 from pdf_template import build_pdf
+from validator import validate_and_derive
 
 
-def main():
-    if len(sys.argv) < 3:
-        print(__doc__)
-        sys.exit(1)
-    company, doc_path = sys.argv[1], sys.argv[2]
-    out_path = sys.argv[3] if len(sys.argv) > 3 else f"{company.replace(' ', '_')}_Research_Report.pdf"
-
-    print(f"Reading {doc_path} ...")
-    text = read_document(doc_path)
-    print(f"Extracting report data for {company} ({len(text):,} chars sent to LLM) ...")
-    data = extract_report_data(text, company)
+def _write_outputs(data: dict, out_path: str) -> None:
     data = validate_and_derive(data)
     val = data.get("validation") or {}
     print(f"Verification: {val.get('total', 0)} checks — {val.get('counts')}")
@@ -41,5 +35,40 @@ def main():
     print(f"Report written to {out_path}")
 
 
+def main() -> int:
+    args = sys.argv[1:]
+
+    # Offline path: render an existing extractor JSON without calling the LLM.
+    if args and args[0] == "--from-json":
+        if len(args) < 2:
+            print(__doc__)
+            return 1
+        json_path = args[1]
+        out_path = args[2] if len(args) > 2 else json_path.rsplit(".", 1)[0] + ".pdf"
+        print(f"Loading extracted data from {json_path} ...")
+        with open(json_path) as f:
+            data = json.load(f)
+        _write_outputs(data, out_path)
+        return 0
+
+    if len(args) < 2:
+        print(__doc__)
+        return 1
+
+    company, doc_path = args[0], args[1]
+    out_path = args[2] if len(args) > 2 else f"{company.replace(' ', '_')}_Research_Report.pdf"
+
+    print(f"Reading {doc_path} ...")
+    text = read_document(doc_path)
+    print(f"Extracting report data for {company} ({len(text):,} chars sent to LLM) ...")
+    try:
+        data = extract_report_data(text, company)
+    except ExtractionError as e:
+        print(f"Extraction failed: {e}", file=sys.stderr)
+        return 2
+    _write_outputs(data, out_path)
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
