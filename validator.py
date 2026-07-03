@@ -124,6 +124,93 @@ def _check_return(data, checks):
         checks.add("Implied return (target vs CMP)", rep, implied, "corrected")
 
 
+# ------------------------------------------------- quarterly margin rows
+
+def _find_row(rows, *patterns):
+    """Return the first row whose label matches any regex pattern."""
+    for row in rows:
+        label = str(row.get("label") or "")
+        if any(re.search(p, label, re.I) for p in patterns):
+            return row
+    return None
+
+
+def _row_num(row, idx):
+    vals = (row or {}).get("values") or []
+    return parse_num(vals[idx]) if idx < len(vals) else None
+
+
+def _check_quarterly_margins(data, checks):
+    """Recompute EBITDA/PAT margin rows in the quarterly table from the
+    underlying Sales and EBITDA/PAT rows, for each value (non-growth) column."""
+    q = data.get("quarterly_financials") or {}
+    cols = [str(c) for c in (q.get("columns") or [])]
+    rows = q.get("rows") or []
+    if not cols or not rows:
+        return
+    growth_idx = {i for i, c in enumerate(cols) if re.search(r"yoy|qoq|growth|chg", c, re.I)}
+    value_idx = [i for i in range(len(cols)) if i not in growth_idx]
+
+    sales = _find_row(rows, r"\bsales\b", r"\brevenue\b", r"net interest income", r"\bnii\b", r"total income")
+    if sales is None:
+        return
+
+    for base_pat, margin_pat, disp in (
+        (r"ebitda(?! margin)", r"ebitda margin", "EBITDA margin"),
+        (r"(adj\.? )?pat|net profit|net income", r"(pat|net) margin", "PAT margin"),
+    ):
+        base = _find_row(rows, base_pat)
+        margin = _find_row(rows, margin_pat)
+        if base is None or margin is None:
+            continue
+        margin_vals = list(margin.get("values") or [])
+        margin_vals += [None] * (len(cols) - len(margin_vals))
+        changed = False
+        for i in value_idx:
+            s, b = _row_num(sales, i), _row_num(base, i)
+            if s in (None, 0) or b is None:
+                continue
+            computed = b / s * 100.0
+            reported = parse_num(margin_vals[i]) if i < len(margin_vals) else None
+            name = f"{disp} — {cols[i]}"
+            if reported is None:
+                margin_vals[i] = f"{computed:.1f}"
+                changed = True
+                checks.add(name, None, computed, "filled")
+            elif abs(computed - reported) <= MARGIN_TOL_PP:
+                checks.add(name, reported, computed, "ok")
+            elif abs(computed - reported) >= BASIS_GUARD_PP:
+                checks.add(name, reported, computed, "skipped")
+            else:
+                margin_vals[i] = f"{computed:.1f}"
+                changed = True
+                checks.add(name, reported, computed, "corrected")
+        if changed:
+            margin["values"] = margin_vals
+
+
+# ------------------------------------------------- rating vs implied upside
+
+_BULLISH = {"BUY", "ACCUMULATE"}
+_BEARISH = {"REDUCE", "SELL"}
+
+
+def _check_rating_consistency(data, checks):
+    """Flag a rating that contradicts the implied upside (e.g. BUY with
+    negative upside, or SELL with positive upside)."""
+    co = data.get("company") or {}
+    rating = (co.get("rating") or "").strip().upper()
+    ret = parse_num(co.get("return_pct"))
+    if not rating or ret is None:
+        return
+    contradicts = (rating in _BULLISH and ret < -1.0) or (rating in _BEARISH and ret > 1.0)
+    name = f"Rating vs upside ({rating})"
+    if contradicts:
+        checks.add(name, f"{rating} @ {ret:.1f}%", None, "mismatch")
+    else:
+        checks.add(name, f"{rating} @ {ret:.1f}%", None, "ok")
+
+
 # ------------------------------------------------- derived: chart margins
 
 def _check_chart_margins(data, checks):
@@ -167,7 +254,9 @@ def validate_and_derive(data: dict) -> dict:
     """Run all checks; attach results at data['validation']."""
     checks = Checks()
     _check_quarterly(data, checks)
+    _check_quarterly_margins(data, checks)
     _check_return(data, checks)
+    _check_rating_consistency(data, checks)
     _check_chart_margins(data, checks)
 
     counts = checks.summary()

@@ -70,6 +70,53 @@ def test_quarterly_growth_mismatch_flagged():
     assert flagged, "an obviously wrong growth % should be flagged"
 
 
+def test_rating_consistency_flags_contradiction():
+    data = {"company": {"rating": "BUY", "return_pct": -12}}
+    out = validate_and_derive(data)
+    flagged = [it for it in out["validation"]["items"]
+               if it["status"] == "mismatch" and "Rating vs upside" in it["check"]]
+    assert flagged
+
+
+def test_rating_consistency_ok_when_aligned():
+    data = {"company": {"rating": "BUY", "return_pct": 18}}
+    out = validate_and_derive(data)
+    ok = [it for it in out["validation"]["items"]
+          if it["status"] == "ok" and "Rating vs upside" in it["check"]]
+    assert ok
+
+
+def test_quarterly_margin_row_filled():
+    data = {"quarterly_financials": {
+        "columns": ["Q2FY26", "Q2FY25"],
+        "rows": [
+            {"label": "Sales", "values": ["1000", "800"]},
+            {"label": "EBITDA", "values": ["250", "200"]},
+            {"label": "EBITDA Margin (%)", "values": [None, None]},
+        ],
+    }}
+    out = validate_and_derive(data)
+    margin_row = next(r for r in out["quarterly_financials"]["rows"]
+                      if "Margin" in r["label"])
+    assert parse_num(margin_row["values"][0]) == pytest.approx(25.0)
+    assert parse_num(margin_row["values"][1]) == pytest.approx(25.0)
+
+
+def test_quarterly_margin_row_corrected():
+    data = {"quarterly_financials": {
+        "columns": ["Q2FY26"],
+        "rows": [
+            {"label": "Revenue", "values": ["1000"]},
+            {"label": "EBITDA", "values": ["300"]},
+            {"label": "EBITDA Margin (%)", "values": ["28.0"]},  # should be 30.0
+        ],
+    }}
+    out = validate_and_derive(data)
+    margin_row = next(r for r in out["quarterly_financials"]["rows"]
+                      if "Margin" in r["label"])
+    assert parse_num(margin_row["values"][0]) == pytest.approx(30.0)
+
+
 def test_validate_is_idempotent(icici_data):
     once = validate_and_derive(icici_data)
     twice = validate_and_derive(dict(once))

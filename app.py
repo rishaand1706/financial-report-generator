@@ -1,68 +1,171 @@
-"""
-app.py — Flask app: upload a company context document, get a research-report PDF.
+"""app.py — Flask API: upload a company context document, get a research-report PDF.
 
-Run:  .venv/bin/python app.py   (needs ANTHROPIC_API_KEY in .env or environment)
+Endpoints
+---------
+GET  /                 serves the bundled static UI (owner's SPA), if present
+GET  /api/health       liveness + whether the Groq key is configured
+POST /api/generate     multipart {company, document} -> application/pdf
+POST /generate         legacy alias of /api/generate (kept for the old UI)
+
+CORS is enabled (configurable via CORS_ORIGINS) so a separately-hosted
+single-page frontend can call the API directly. Errors are always returned as
+JSON: ``{"error": "..."}`` with an appropriate status code.
+
+Run:  .venv/bin/python app.py   (needs GROQ_API_KEY in .env or the environment)
 """
+from __future__ import annotations
+
 import io
 import os
 import re
 import tempfile
+from typing import Tuple
 
 from dotenv import load_dotenv
-from flask import Flask, request, send_file, send_from_directory, jsonify
+from flask import Flask, Response, jsonify, request, send_file, send_from_directory
 
 load_dotenv()  # reads .env in this directory (GROQ_API_KEY=...)
 
-from extractor import read_document, extract_report_data
-from validator import validate_and_derive
+from extractor import ExtractionError, extract_report_data, read_document
 from pdf_template import build_pdf
-
-app = Flask(__name__, static_folder="static")
+from validator import validate_and_derive
 
 ALLOWED_EXTS = {".pdf", ".txt", ".csv", ".md", ".tsv"}
+MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "16"))
+CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
+
+app = Flask(__name__, static_folder="static")
+app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
 
 
-@app.route("/")
-def index():
-    return send_from_directory("static", "index.html")
+# --------------------------------------------------------------------- CORS
+
+@app.after_request
+def _add_cors_headers(resp: Response) -> Response:
+    """Attach permissive CORS headers so a cross-origin SPA can call the API."""
+    resp.headers["Access-Control-Allow-Origin"] = CORS_ORIGINS
+    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+    resp.headers["Access-Control-Max-Age"] = "3600"
+    if CORS_ORIGINS != "*":
+        resp.headers["Vary"] = "Origin"
+    return resp
 
 
-@app.route("/generate", methods=["POST"])
-def generate():
+# ------------------------------------------------------------------- errors
+
+@app.errorhandler(413)
+def _too_large(_e) -> Tuple[Response, int]:
+    return jsonify(error=f"Uploaded file is too large (max {MAX_UPLOAD_MB} MB)."), 413
+
+
+@app.errorhandler(404)
+def _not_found(_e) -> Tuple[Response, int]:
+    return jsonify(error="Not found."), 404
+
+
+@app.errorhandler(405)
+def _method_not_allowed(_e) -> Tuple[Response, int]:
+    return jsonify(error="Method not allowed."), 405
+
+
+# ------------------------------------------------------------------- helpers
+
+def _groq_key_ok() -> bool:
     key = os.environ.get("GROQ_API_KEY", "")
-    if not key or key.startswith("paste-"):
-        return jsonify(error="GROQ_API_KEY is not set. Put it in financial-report-generator/.env"), 500
+    return bool(key) and not key.startswith("paste-")
+
+
+def _safe_filename(company: str) -> str:
+    return re.sub(r"[^A-Za-z0-9]+", "_", company).strip("_") or "company"
+
+
+def _build_report_pdf(company: str, upload) -> bytes:
+    """Read the upload, run extraction + validation + rendering, return PDF bytes.
+
+    Raises ValueError for bad user input and ExtractionError for LLM failures;
+    the caller maps these to HTTP status codes.
+    """
+    ext = os.path.splitext(upload.filename)[1].lower()
+    if ext not in ALLOWED_EXTS:
+        raise ValueError(f"Unsupported file type '{ext}'. Use PDF, TXT, CSV or MD.")
+
+    with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
+        upload.save(tmp.name)
+        tmp_path = tmp.name
+    try:
+        text = read_document(tmp_path)
+    finally:
+        os.unlink(tmp_path)
+
+    data = extract_report_data(text, company)
+    data = validate_and_derive(data)
+    return build_pdf(data)
+
+
+def _generate() -> Response:
+    """Shared handler for the generate endpoints."""
+    if not _groq_key_ok():
+        return jsonify(error="GROQ_API_KEY is not set on the server."), 500
 
     company = (request.form.get("company") or "").strip()
     upload = request.files.get("document")
     if not company:
-        return jsonify(error="Please enter a company name."), 400
+        return jsonify(error="Please provide a company name."), 400
     if not upload or not upload.filename:
-        return jsonify(error="Please upload a context document (PDF, TXT or CSV)."), 400
-
-    ext = os.path.splitext(upload.filename)[1].lower()
-    if ext not in ALLOWED_EXTS:
-        return jsonify(error=f"Unsupported file type '{ext}'. Use PDF, TXT, CSV or MD."), 400
+        return jsonify(error="Please upload a context document (PDF, TXT, CSV or MD)."), 400
 
     try:
-        with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
-            upload.save(tmp.name)
-            tmp_path = tmp.name
-        try:
-            text = read_document(tmp_path)
-        finally:
-            os.unlink(tmp_path)
-
-        data = extract_report_data(text, company)
-        data = validate_and_derive(data)
-        pdf_bytes = build_pdf(data)
-    except Exception as e:  # surface a readable error to the UI
+        pdf_bytes = _build_report_pdf(company, upload)
+    except ValueError as e:                      # bad input (extension, empty doc)
+        return jsonify(error=str(e)), 400
+    except ExtractionError as e:                  # LLM / upstream failure
+        return jsonify(error=str(e)), 502
+    except Exception as e:                        # anything else: readable 500
         return jsonify(error=f"{type(e).__name__}: {e}"), 500
 
-    safe = re.sub(r"[^A-Za-z0-9]+", "_", company).strip("_") or "company"
-    return send_file(io.BytesIO(pdf_bytes), mimetype="application/pdf",
-                     as_attachment=True, download_name=f"{safe}_Research_Report.pdf")
+    return send_file(
+        io.BytesIO(pdf_bytes),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=f"{_safe_filename(company)}_Research_Report.pdf",
+    )
+
+
+# -------------------------------------------------------------------- routes
+
+@app.route("/")
+def index():
+    """Serve the SPA if the owner has bundled one; otherwise a JSON hint."""
+    static_dir = app.static_folder or ""
+    if os.path.exists(os.path.join(static_dir, "index.html")):
+        return send_from_directory(static_dir, "index.html")
+    return jsonify(
+        service="financial-report-generator",
+        endpoints=["GET /api/health", "POST /api/generate"],
+    )
+
+
+@app.route("/api/health")
+def health():
+    return jsonify(status="ok", groq_key_configured=_groq_key_ok())
+
+
+@app.route("/api/generate", methods=["POST", "OPTIONS"])
+def api_generate():
+    if request.method == "OPTIONS":
+        return ("", 204)
+    return _generate()
+
+
+@app.route("/generate", methods=["POST", "OPTIONS"])
+def generate():
+    """Legacy alias kept so the previous UI keeps working."""
+    if request.method == "OPTIONS":
+        return ("", 204)
+    return _generate()
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5050, debug=True)
+    port = int(os.environ.get("PORT", "5050"))
+    app.run(host="127.0.0.1", port=port, debug=True)

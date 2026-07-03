@@ -16,7 +16,10 @@ GREY = "#8a8f98"
 
 plt.rcParams.update({
     "font.size": 7.5,
-    "font.family": "Helvetica",
+    # Prefer Helvetica/Arial when the host has them; fall back silently to the
+    # bundled DejaVu Sans (avoids "Font family not found" warnings on servers).
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Helvetica", "Arial", "Liberation Sans", "DejaVu Sans"],
     "axes.edgecolor": "#cccccc",
     "axes.linewidth": 0.6,
 })
