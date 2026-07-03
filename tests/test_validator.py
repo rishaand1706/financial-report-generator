@@ -117,6 +117,23 @@ def test_quarterly_margin_row_corrected():
     assert parse_num(margin_row["values"][0]) == pytest.approx(30.0)
 
 
+def test_annual_summary_margin_filled():
+    data = {"annual_summary": {
+        "columns": ["FY24A", "FY25E"],
+        "rows": [
+            {"label": "Total Revenue", "values": ["20000", "25000"]},
+            {"label": "EBITDA", "values": ["5000", "7500"]},
+            {"label": "EBITDA Margin (%)", "values": [None, None]},
+        ],
+    }}
+    out = validate_and_derive(data)
+    margin_row = next(r for r in out["annual_summary"]["rows"] if "Margin" in r["label"])
+    assert parse_num(margin_row["values"][0]) == pytest.approx(25.0)
+    assert parse_num(margin_row["values"][1]) == pytest.approx(30.0)
+    # check name carries the "Annual" prefix so it's distinguishable in the PDF
+    assert any("Annual EBITDA margin" in it["check"] for it in out["validation"]["items"])
+
+
 def test_validate_is_idempotent(icici_data):
     once = validate_and_derive(icici_data)
     twice = validate_and_derive(dict(once))

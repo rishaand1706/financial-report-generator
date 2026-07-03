@@ -34,6 +34,20 @@ def test_validation_block_attached(report_data):
     assert val["total"] == len(val["items"])
 
 
+def test_build_pdf_on_minimal_data():
+    # Nearly-empty extraction must still yield a valid 3-page PDF (all sections
+    # degrade to "—" / are skipped, nothing crashes).
+    data = validate_and_derive({"company": {"name": "Test Co"}})
+    pdf = build_pdf(data)
+    assert pdf[:5] == b"%PDF-"
+    assert len(pdf) > 2000
+
+
+def test_build_pdf_on_empty_dict():
+    pdf = build_pdf(validate_and_derive({}))
+    assert pdf[:5] == b"%PDF-"
+
+
 def test_build_pdf_is_deterministic_size(icici_data):
     # Two builds of the same data should be byte-stable in length (no clock/
     # random content leaks into layout beyond the dated header, which is text).

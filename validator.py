@@ -140,24 +140,29 @@ def _row_num(row, idx):
     return parse_num(vals[idx]) if idx < len(vals) else None
 
 
-def _check_quarterly_margins(data, checks):
-    """Recompute EBITDA/PAT margin rows in the quarterly table from the
-    underlying Sales and EBITDA/PAT rows, for each value (non-growth) column."""
-    q = data.get("quarterly_financials") or {}
-    cols = [str(c) for c in (q.get("columns") or [])]
-    rows = q.get("rows") or []
+def _check_table_margins(block, checks, prefix=""):
+    """Recompute EBITDA/PAT margin rows in a ``{columns, rows}`` table from the
+    underlying Sales and EBITDA/PAT rows, for each value (non-growth) column.
+
+    Works for both the quarterly table (which has YoY/QoQ growth columns) and
+    the annual summary (which usually doesn't). ``prefix`` labels the check.
+    """
+    block = block or {}
+    cols = [str(c) for c in (block.get("columns") or [])]
+    rows = block.get("rows") or []
     if not cols or not rows:
         return
     growth_idx = {i for i, c in enumerate(cols) if re.search(r"yoy|qoq|growth|chg", c, re.I)}
     value_idx = [i for i in range(len(cols)) if i not in growth_idx]
 
-    sales = _find_row(rows, r"\bsales\b", r"\brevenue\b", r"net interest income", r"\bnii\b", r"total income")
+    sales = _find_row(rows, r"\bsales\b", r"\brevenue\b", r"total income",
+                      r"net interest income", r"\bnii\b")
     if sales is None:
         return
 
     for base_pat, margin_pat, disp in (
-        (r"ebitda(?! margin)", r"ebitda margin", "EBITDA margin"),
-        (r"(adj\.? )?pat|net profit|net income", r"(pat|net) margin", "PAT margin"),
+        (r"ebitda(?! margin)|operating profit", r"ebitda margin|operating margin", "EBITDA margin"),
+        (r"(adj\.? )?pat|net profit|net income|profit after tax", r"(pat|net) margin", "PAT margin"),
     ):
         base = _find_row(rows, base_pat)
         margin = _find_row(rows, margin_pat)
@@ -172,7 +177,7 @@ def _check_quarterly_margins(data, checks):
                 continue
             computed = b / s * 100.0
             reported = parse_num(margin_vals[i]) if i < len(margin_vals) else None
-            name = f"{disp} — {cols[i]}"
+            name = f"{prefix}{disp} — {cols[i]}"
             if reported is None:
                 margin_vals[i] = f"{computed:.1f}"
                 changed = True
@@ -254,7 +259,8 @@ def validate_and_derive(data: dict) -> dict:
     """Run all checks; attach results at data['validation']."""
     checks = Checks()
     _check_quarterly(data, checks)
-    _check_quarterly_margins(data, checks)
+    _check_table_margins(data.get("quarterly_financials"), checks)
+    _check_table_margins(data.get("annual_summary"), checks, prefix="Annual ")
     _check_return(data, checks)
     _check_rating_consistency(data, checks)
     _check_chart_margins(data, checks)

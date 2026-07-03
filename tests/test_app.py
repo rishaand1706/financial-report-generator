@@ -107,6 +107,23 @@ def test_missing_key_returns_500(client, monkeypatch):
     assert "GROQ_API_KEY" in r.get_json()["error"]
 
 
+def test_unknown_route_returns_json_404(client):
+    r = client.get("/api/does-not-exist")
+    assert r.status_code == 404
+    assert r.get_json()["error"] == "Not found."
+
+
+def test_wrong_method_returns_json_405(client):
+    r = client.get("/api/generate")  # only POST/OPTIONS allowed
+    assert r.status_code == 405
+    assert "error" in r.get_json()
+
+
+def test_index_serves_something(client):
+    r = client.get("/")
+    assert r.status_code == 200
+
+
 def test_extraction_error_maps_to_502(client, monkeypatch, fake_extract):
     def _boom(text, company):
         raise app_module.ExtractionError("upstream down")
