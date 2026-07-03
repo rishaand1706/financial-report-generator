@@ -28,5 +28,5 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      - name: Run test suite (no network / LLM required)
-        run: python -m pytest -q
+      - name: Run test suite with coverage (no network / LLM required)
+        run: python -m pytest -q --cov=. --cov-report=term-missing --cov-fail-under=85

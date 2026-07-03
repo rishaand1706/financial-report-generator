@@ -39,6 +39,15 @@ regressions.
 
 ## Changelog (most recent first)
 
+- **Robustness hardening + more coverage** (120 tests):
+  - `tests/test_robustness.py` fuzzes `validate_and_derive`+`build_pdf` with
+    adversarial input; it surfaced two more crash paths, now fixed: a non-string
+    `rating` and wrong-typed container fields. `validate_and_derive` runs a
+    `_normalize_shape` pass; `rating_color` is str-safe.
+  - `tests/test_extractor_retry.py` mocks the Groq client to test the
+    retry/backoff/error paths (connection/rate-limit/5xx retry, auth-error raise,
+    give-up, Retry-After) — coverage for code that can't run without Groq.
+
 - **Self code-review + fixes** (6 real issues caught by a review pass over the
   diff, all fixed with tests; 96 tests passing):
   - `pdf_template.py`: **XML-escape all dynamic text** before ReportLab
