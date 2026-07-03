@@ -180,7 +180,7 @@ def _check_table_margins(block, checks, prefix=""):
     rows = block.get("rows") or []
     if not cols or not rows:
         return
-    growth_idx = {i for i, c in enumerate(cols) if re.search(r"yoy|qoq|growth|chg", c, re.I)}
+    growth_idx = {i for i, c in enumerate(cols) if re.search(r"yoy|qoq|growth|chg|change", c, re.I)}
     value_idx = [i for i in range(len(cols)) if i not in growth_idx]
 
     sales = _find_row(rows, r"\bsales\b", r"\brevenue\b", r"total income",
@@ -190,7 +190,7 @@ def _check_table_margins(block, checks, prefix=""):
 
     for base_pat, margin_pat, disp in (
         (r"ebitda(?! margin)|operating profit", r"ebitda margin|operating margin", "EBITDA margin"),
-        (r"(adj\.? )?pat|net profit|net income|profit after tax", r"(pat|net) margin", "PAT margin"),
+        (r"(adj\.? )?pat(?! margin)|net profit|net income|profit after tax", r"(pat|net) margin", "PAT margin"),
     ):
         base = _find_row(rows, base_pat)
         margin = _find_row(rows, margin_pat)

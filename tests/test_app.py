@@ -27,7 +27,7 @@ def fake_extract(monkeypatch):
     with open(os.path.join(ROOT, "examples", "ICICI_Bank_Research_Report.json")) as f:
         data = json.load(f)
 
-    def _fake(text, company):
+    def _fake(text, company, api_key=None):
         d = dict(data)
         d["company"] = dict(d.get("company") or {})
         d["company"]["name"] = company
@@ -45,10 +45,17 @@ def test_health(client):
     assert body["groq_key_configured"] is True
 
 
-def test_cors_headers_present(client):
+def test_cors_default_is_same_origin(client):
+    # Secure default: no wildcard Allow-Origin is emitted unless configured.
+    r = client.get("/api/health")
+    assert r.headers.get("Access-Control-Allow-Origin") is None
+    assert "POST" in r.headers.get("Access-Control-Allow-Methods", "")
+
+
+def test_cors_wildcard_when_configured(client, monkeypatch):
+    monkeypatch.setattr(app_module, "_ALLOWED_ORIGINS", {"*"})
     r = client.get("/api/health")
     assert r.headers.get("Access-Control-Allow-Origin") == "*"
-    assert "POST" in r.headers.get("Access-Control-Allow-Methods", "")
 
 
 def test_cors_reflects_allowed_origin(client, monkeypatch):
@@ -66,7 +73,8 @@ def test_cors_denies_unlisted_origin(client, monkeypatch):
     assert r.headers.get("Access-Control-Allow-Origin") is None
 
 
-def test_preflight_options(client):
+def test_preflight_options(client, monkeypatch):
+    monkeypatch.setattr(app_module, "_ALLOWED_ORIGINS", {"*"})
     r = client.open("/api/generate", method="OPTIONS")
     assert r.status_code == 204
     assert r.headers.get("Access-Control-Allow-Origin") == "*"
@@ -112,14 +120,26 @@ def test_legacy_generate_alias(client, fake_extract):
     assert r.mimetype == "application/pdf"
 
 
-def test_missing_key_returns_500(client, monkeypatch):
+def test_missing_key_returns_400(client, monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     r = client.post("/api/generate", data={
         "company": "X",
         "document": (io.BytesIO(b"data"), "d.txt"),
     }, content_type="multipart/form-data")
-    assert r.status_code == 500
+    assert r.status_code == 400
     assert "GROQ_API_KEY" in r.get_json()["error"]
+
+
+def test_api_key_in_form_allows_generation(client, monkeypatch, fake_extract):
+    # With no server key, a key supplied in the form should unblock generation.
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    r = client.post("/api/generate", data={
+        "company": "ICICI Bank",
+        "document": (io.BytesIO(b"Revenue 100 PAT 20"), "d.txt"),
+        "api_key": "gsk_user_supplied_key",
+    }, content_type="multipart/form-data")
+    assert r.status_code == 200
+    assert r.mimetype == "application/pdf"
 
 
 def test_unknown_route_returns_json_404(client):
@@ -140,7 +160,7 @@ def test_index_serves_something(client):
 
 
 def test_extraction_error_maps_to_502(client, monkeypatch, fake_extract):
-    def _boom(text, company):
+    def _boom(text, company, api_key=None):
         raise app_module.ExtractionError("upstream down")
     monkeypatch.setattr(app_module, "extract_report_data", _boom)
     r = client.post("/api/generate", data={

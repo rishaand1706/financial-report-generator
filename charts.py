@@ -1,31 +1,32 @@
 """
-charts.py — Renders the report's chart images (PNG bytes) with matplotlib.
-Each function returns None when the data isn't sufficient, so the PDF layer
-can skip missing charts gracefully.
+charts.py — Draws the report's charts as native reportlab vector graphics,
+straight onto the PDF canvas. No matplotlib/numpy/Pillow dependency, which keeps
+the serverless bundle small and cold starts fast.
+
+``build_all_charts`` returns a dict of lightweight "panel" descriptors (only for
+series with enough data); ``draw_panel`` renders one panel into a given box on
+the canvas. Panels with insufficient data are simply omitted, so the PDF layer
+can test membership and skip missing panels.
 """
-import io
+import math
 from typing import List, Optional, Sequence
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+from reportlab.lib.colors import HexColor, white
 
 Number = Optional[float]
 
-TEAL = "#0e7c86"
-NAVY = "#1b3a5c"
-ORANGE = "#e07b39"
-GREY = "#8a8f98"
+TEAL = HexColor("#0e7c86")
+NAVY = HexColor("#1b3a5c")
+ORANGE = HexColor("#e07b39")
+GREY = HexColor("#8a8f98")
+LIGHT = HexColor("#e6ecec")
+DONUT_PALETTE = [TEAL, NAVY, ORANGE, HexColor("#5da9a5"), HexColor("#9db4c8"), GREY]
 
-plt.rcParams.update({
-    "font.size": 7.5,
-    # Prefer Helvetica/Arial when the host has them; fall back silently to the
-    # bundled DejaVu Sans (avoids "Font family not found" warnings on servers).
-    "font.family": "sans-serif",
-    "font.sans-serif": ["Helvetica", "Arial", "Liberation Sans", "DejaVu Sans"],
-    "axes.edgecolor": "#cccccc",
-    "axes.linewidth": 0.6,
-})
+
+def _is_number(v) -> bool:
+    """True for real int/float values only. Excludes bool (a subclass of int),
+    so a stray True/False from a bad extraction is dropped, not plotted as 1/0."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 def _clean(labels: Sequence, *series: Sequence) -> Optional[List[list]]:
@@ -35,99 +36,164 @@ def _clean(labels: Sequence, *series: Sequence) -> Optional[List[list]]:
     or ``None`` if fewer than two usable data points remain.
     """
     keep = [i for i, v in enumerate(series[0] or [])
-            if i < len(labels) and isinstance(v, (int, float))]
+            if i < len(labels) and _is_number(v)]
     if len(keep) < 2:
         return None
-    out = [[labels[i] for i in keep]]
+    out = [[str(labels[i]) for i in keep]]
     for s in series:
-        out.append([(s[i] if s and i < len(s) and isinstance(s[i], (int, float)) else None) for i in keep])
+        out.append([(s[i] if s and i < len(s) and _is_number(s[i]) else None) for i in keep])
     return out
 
 
-def _fig_to_png(fig) -> bytes:
-    """Serialize a matplotlib figure to PNG bytes and close it."""
-    buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=200, bbox_inches="tight")
-    plt.close(fig)
-    return buf.getvalue()
-
-
-def bar_line_chart(labels: Sequence, bars: Sequence[Number], line: Sequence[Number],
-                   title: str, bar_label: str, line_label: str) -> Optional[bytes]:
-    """Bars (values) + secondary-axis line (%) — the sample report's core chart
-    style. Returns PNG bytes, or ``None`` when there are too few data points."""
-    cleaned = _clean(labels, bars, line)
-    if not cleaned:
-        return None
-    labels, bars, line = cleaned
-
-    fig, ax = plt.subplots(figsize=(3.4, 2.0))
-    ax.bar(range(len(bars)), [b or 0 for b in bars], width=0.55, color=TEAL, label=bar_label)
-    ax.set_xticks(range(len(labels)))
-    ax.set_xticklabels(labels, rotation=0 if len(labels) <= 5 else 35, fontsize=6.5)
-    ax.set_title(title, fontsize=9, fontweight="bold", color=NAVY, loc="left")
-    ax.tick_params(length=0)
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
-
-    if any(v is not None for v in line):
-        ax2 = ax.twinx()
-        xs = [i for i, v in enumerate(line) if v is not None]
-        ys = [v for v in line if v is not None]
-        ax2.plot(xs, ys, color=ORANGE, marker="o", markersize=2.5, linewidth=1.2, label=line_label)
-        for x, y in zip(xs, ys):
-            ax2.annotate(f"{y:.1f}%", (x, y), textcoords="offset points", xytext=(0, 5),
-                         fontsize=6, color=ORANGE, ha="center")
-        ax2.tick_params(length=0, labelsize=6.5)
-        ax2.spines["top"].set_visible(False)
-        h1, l1 = ax.get_legend_handles_labels()
-        h2, l2 = ax2.get_legend_handles_labels()
-        ax.legend(h1 + h2, l1 + l2, loc="lower left", bbox_to_anchor=(0.35, 1.0),
-                  ncol=2, fontsize=6, frameon=False, borderaxespad=0)
-    else:
-        ax.legend(loc="lower left", bbox_to_anchor=(0.35, 1.0), ncol=2,
-                  fontsize=6, frameon=False, borderaxespad=0)
-    return _fig_to_png(fig)
-
-
-def donut_chart(labels: Sequence, values: Sequence[Number], title: str) -> Optional[bytes]:
-    """Donut/pie chart of a segment mix. Returns PNG bytes, or ``None`` when
-    fewer than two positive values are available."""
-    pairs = [(l, v) for l, v in zip(labels or [], values or []) if isinstance(v, (int, float)) and v > 0]
-    if len(pairs) < 2:
-        return None
-    labels, values = zip(*pairs)
-    palette = [TEAL, NAVY, ORANGE, "#5da9a5", "#9db4c8", GREY]
-    fig, ax = plt.subplots(figsize=(3.4, 2.0))
-    wedges, _, _ = ax.pie(values, colors=palette[: len(values)], startangle=90,
-                          wedgeprops={"width": 0.42}, autopct="%1.0f%%",
-                          pctdistance=0.78, textprops={"fontsize": 6, "color": "white"})
-    ax.legend(wedges, labels, loc="center left", bbox_to_anchor=(0.98, 0.5), fontsize=6, frameon=False)
-    ax.set_title(title, fontsize=9, fontweight="bold", color=NAVY, loc="left")
-    return _fig_to_png(fig)
-
+# ------------------------------------------------------------------ builders
 
 def build_all_charts(charts: Optional[dict]) -> dict:
-    """Return ``{name: png_bytes}`` for every chart we can draw from the data.
+    """Return ``{name: panel}`` for every chart we have enough data to draw.
 
-    Charts with insufficient data are simply omitted, so the PDF layer can test
-    membership (``if "revenue" in chart_pngs``) and skip missing panels.
+    Each panel is a small dict consumed by :func:`draw_panel`. Charts with
+    insufficient data are omitted so the PDF layer can skip missing panels.
     """
     charts = charts or {}
     labels = charts.get("quarter_labels") or []
-    out = {}
+    out: dict = {}
     spec = [
         ("revenue", "Revenue", charts.get("revenue"), charts.get("revenue_growth_pct"), "Revenue", "Growth (%)"),
         ("ebitda", "EBITDA", charts.get("ebitda"), charts.get("ebitda_margin_pct"), "EBITDA", "Margin (%)"),
         ("pat", "PAT", charts.get("pat"), charts.get("pat_margin_pct"), "PAT", "Margin (%)"),
     ]
     for key, title, bars, line, bl, ll in spec:
-        if labels and bars:
-            png = bar_line_chart(labels, bars, line or [], title, bl, ll)
-            if png:
-                out[key] = png
-    seg = donut_chart(charts.get("segment_labels"), charts.get("segment_values"),
-                      charts.get("segment_title") or "Business Mix")
-    if seg:
-        out["segment"] = seg
+        if not (labels and bars):
+            continue
+        cleaned = _clean(labels, bars, line or [])
+        if not cleaned:
+            continue
+        lab, barvals, linevals = cleaned
+        out[key] = {"kind": "barline", "labels": lab, "bars": barvals,
+                    "line": linevals, "title": title, "bar_label": bl, "line_label": ll}
+
+    seg_pairs = [(str(l), v) for l, v in
+                 zip(charts.get("segment_labels") or [], charts.get("segment_values") or [])
+                 if _is_number(v) and v > 0]
+    if len(seg_pairs) >= 2:
+        labs, vals = zip(*seg_pairs)
+        out["segment"] = {"kind": "donut", "labels": list(labs), "values": list(vals),
+                          "title": charts.get("segment_title") or "Business Mix"}
     return out
+
+
+# -------------------------------------------------------------------- drawing
+
+def draw_panel(c, panel: dict, x: float, y: float, w: float, h: float) -> None:
+    """Render one panel into the box with bottom-left corner (x, y) and size w×h."""
+    if not panel:
+        return
+    if panel["kind"] == "barline":
+        _draw_bar_line(c, panel, x, y, w, h)
+    elif panel["kind"] == "donut":
+        _draw_donut(c, panel, x, y, w, h)
+
+
+def _title(c, text: str, x: float, top_y: float) -> None:
+    c.setFillColor(NAVY)
+    c.setFont("Helvetica-Bold", 8.5)
+    c.drawString(x, top_y - 8, text)
+
+
+def _draw_bar_line(c, p: dict, x: float, y: float, w: float, h: float) -> None:
+    labels, bars, line = p["labels"], p["bars"], p["line"]
+    n = len(bars)
+    top_y = y + h
+    _title(c, p["title"], x, top_y)
+
+    # legend row under the title
+    lg_y = top_y - 18
+    c.setFont("Helvetica", 5.6)
+    c.setFillColor(TEAL); c.rect(x, lg_y, 5, 5, fill=1, stroke=0)
+    c.setFillColor(GREY); c.drawString(x + 8, lg_y, p["bar_label"])
+    has_line = any(v is not None for v in line)
+    if has_line:
+        lx = x + 8 + c.stringWidth(p["bar_label"], "Helvetica", 5.6) + 12
+        c.setStrokeColor(ORANGE); c.setLineWidth(1.2)
+        c.line(lx, lg_y + 2.5, lx + 9, lg_y + 2.5)
+        c.setFillColor(GREY); c.drawString(lx + 12, lg_y, p["line_label"])
+
+    # plot box
+    px0, px1 = x + 2, x + w - 2
+    py0, py1 = y + 12, lg_y - 6
+    plot_h = max(py1 - py0, 6)
+
+    # baseline
+    c.setStrokeColor(LIGHT); c.setLineWidth(0.6)
+    c.line(px0, py0, px1, py0)
+
+    slot = (px1 - px0) / max(n, 1)
+    bw = slot * 0.55
+    max_bar = max([b for b in bars if b is not None] + [0]) or 1
+
+    # bars + x labels
+    for i, b in enumerate(bars):
+        cx = px0 + slot * (i + 0.5)
+        if b is not None and b > 0:
+            bh = b / max_bar * plot_h
+            c.setFillColor(TEAL)
+            c.rect(cx - bw / 2, py0, bw, bh, fill=1, stroke=0)
+        c.setFillColor(GREY); c.setFont("Helvetica", 5.6)
+        c.drawCentredString(cx, py0 - 8, labels[i] if i < len(labels) else "")
+
+    # secondary-axis line (%)
+    if has_line:
+        pts = [(i, v) for i, v in enumerate(line) if v is not None]
+        ys = [v for _, v in pts]
+        ymin, ymax = min(ys + [0]), max(ys)
+        span = (ymax - ymin) or 1
+        coords = [(px0 + slot * (i + 0.5), py0 + (v - ymin) / span * plot_h) for i, v in pts]
+        c.setStrokeColor(ORANGE); c.setLineWidth(1.2)
+        for (x1, y1), (x2, y2) in zip(coords, coords[1:]):
+            c.line(x1, y1, x2, y2)
+        c.setFillColor(ORANGE); c.setFont("Helvetica", 5.4)
+        for (cx, cy), (_, val) in zip(coords, pts):
+            c.circle(cx, cy, 1.4, fill=1, stroke=0)
+            c.drawCentredString(cx, min(cy + 3, py1), f"{val:.1f}%")
+
+
+def _draw_donut(c, p: dict, x: float, y: float, w: float, h: float) -> None:
+    labels, values = p["labels"], p["values"]
+    top_y = y + h
+    _title(c, p["title"], x, top_y)
+
+    total = float(sum(values)) or 1.0
+    # donut occupies the left portion; legend sits to the right
+    area_h = (top_y - 14) - y
+    r = max(min(area_h, w * 0.5) / 2, 8)
+    cx = x + r + 4
+    cy = y + area_h / 2
+
+    start = 90.0
+    for i, val in enumerate(values):
+        extent = -(val / total) * 360.0
+        c.setFillColor(DONUT_PALETTE[i % len(DONUT_PALETTE)])
+        c.wedge(cx - r, cy - r, cx + r, cy + r, start, extent, fill=1, stroke=0)
+        # percentage label at the wedge mid-angle
+        mid = (start + extent / 2)
+        rad = math.radians(mid)
+        lx, ly = cx + math.cos(rad) * r * 0.78, cy + math.sin(rad) * r * 0.78
+        pct = val / total * 100
+        if pct >= 6:
+            c.setFillColor(white); c.setFont("Helvetica-Bold", 5.4)
+            c.drawCentredString(lx, ly - 2, f"{pct:.0f}%")
+        start += extent
+    # punch the centre hole
+    c.setFillColor(white)
+    c.circle(cx, cy, r * 0.58, fill=1, stroke=0)
+
+    # legend
+    lx = cx + r + 12
+    ly = cy + min(len(labels), 6) * 5 - 3
+    c.setFont("Helvetica", 5.8)
+    for i, lab in enumerate(labels[:6]):
+        c.setFillColor(DONUT_PALETTE[i % len(DONUT_PALETTE)])
+        c.rect(lx, ly, 5, 5, fill=1, stroke=0)
+        c.setFillColor(GREY)
+        name = lab if len(lab) <= 18 else lab[:17] + "…"
+        c.drawString(lx + 8, ly, name)
+        ly -= 10

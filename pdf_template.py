@@ -20,11 +20,10 @@ from xml.sax.saxutils import escape as _xml_escape
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.colors import HexColor, white
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, Table, TableStyle
 
-from charts import build_all_charts
+from charts import build_all_charts, draw_panel
 
 PAGE_W, PAGE_H = A4
 M = 36  # page margin
@@ -390,9 +389,7 @@ def draw_page2(c, d, chart_pngs):
             col = i % 2
             if col == 0 and i > 0:
                 row_y -= ch + 12
-            img = ImageReader(io.BytesIO(chart_pngs[key]))
-            c.drawImage(img, x_positions[col], row_y - ch, width=cw, height=ch,
-                        preserveAspectRatio=True, anchor="nw", mask="auto")
+            draw_panel(c, chart_pngs[key], x_positions[col], row_y - ch, cw, ch)
         y = row_y - ch - 18
 
     # change in estimates
@@ -510,13 +507,11 @@ def draw_page4(c, d):
     y = masthead(c, d)
     body_w = PAGE_W - 2 * M
 
-    y -= section_title(c, "Investment Rationale", M, y, body_w)
     pos = d.get("investment_positives") or []
     risk = d.get("investment_risks") or []
     if pos or risk:
+        y -= section_title(c, "Investment Rationale", M, y, body_w)
         y -= two_col_bullets(c, M, y, body_w, "Key Positives", pos, "Key Risks", risk) + 10
-    else:
-        y -= 6
 
     # Valuation multiples
     vm = d.get("valuation_multiples") or {}

@@ -32,10 +32,11 @@ from validator import validate_and_derive
 
 ALLOWED_EXTS = {".pdf", ".txt", ".csv", ".md", ".tsv"}
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "16"))
-CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
-# Parsed allowlist; "*" (default) allows any origin. A comma-separated list
-# reflects the matching request Origin (a single header value — a comma-joined
-# list is invalid per the CORS spec and rejected by browsers).
+CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "")
+# Parsed allowlist. Default is empty → same-origin only (no CORS headers), which
+# is correct when this app serves its own SPA. Set CORS_ORIGINS to "*" to allow
+# any origin, or to a comma-separated list to reflect only matching Origins (a
+# comma-joined value is invalid per the CORS spec and rejected by browsers).
 _ALLOWED_ORIGINS = {o.strip() for o in CORS_ORIGINS.split(",") if o.strip()}
 
 app = Flask(__name__, static_folder="static")
@@ -57,7 +58,12 @@ def _add_cors_headers(resp: Response) -> Response:
         origin = request.headers.get("Origin")
         if origin and origin in _ALLOWED_ORIGINS:
             resp.headers["Access-Control-Allow-Origin"] = origin
-        resp.headers["Vary"] = "Origin"
+        # Append (not overwrite) so an existing Vary (e.g. Accept-Encoding) survives.
+        existing = resp.headers.get("Vary")
+        if not existing:
+            resp.headers["Vary"] = "Origin"
+        elif "origin" not in existing.lower():
+            resp.headers["Vary"] = f"{existing}, Origin"
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
     resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
     resp.headers["Access-Control-Max-Age"] = "3600"
@@ -92,11 +98,12 @@ def _safe_filename(company: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "_", company).strip("_") or "company"
 
 
-def _build_report_pdf(company: str, upload) -> bytes:
+def _build_report_pdf(company: str, upload, api_key: str = None) -> bytes:
     """Read the upload, run extraction + validation + rendering, return PDF bytes.
 
-    Raises ValueError for bad user input and ExtractionError for LLM failures;
-    the caller maps these to HTTP status codes.
+    ``api_key`` is an optional per-request Groq key; falls back to the server's
+    ``GROQ_API_KEY``. Raises ValueError for bad user input and ExtractionError
+    for LLM failures; the caller maps these to HTTP status codes.
     """
     ext = os.path.splitext(upload.filename)[1].lower()
     if ext not in ALLOWED_EXTS:
@@ -111,25 +118,25 @@ def _build_report_pdf(company: str, upload) -> bytes:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
 
-    data = extract_report_data(text, company)
+    data = extract_report_data(text, company, api_key=api_key)
     data = validate_and_derive(data)
     return build_pdf(data)
 
 
 def _generate() -> Response:
     """Shared handler for the generate endpoints."""
-    if not _groq_key_ok():
-        return jsonify(error="GROQ_API_KEY is not set on the server."), 500
-
     company = (request.form.get("company") or "").strip()
     upload = request.files.get("document")
+    api_key = (request.form.get("api_key") or "").strip() or None
+    if not api_key and not _groq_key_ok():
+        return jsonify(error="No Groq API key: enter one in the form, or set GROQ_API_KEY on the server."), 400
     if not company:
         return jsonify(error="Please provide a company name."), 400
     if not upload or not upload.filename:
         return jsonify(error="Please upload a context document (PDF, TXT, CSV or MD)."), 400
 
     try:
-        pdf_bytes = _build_report_pdf(company, upload)
+        pdf_bytes = _build_report_pdf(company, upload, api_key=api_key)
     except ValueError as e:                      # bad input (extension, empty doc)
         return jsonify(error=str(e)), 400
     except ExtractionError as e:                  # LLM / upstream failure

@@ -105,10 +105,14 @@ a{color:inherit}
 .field > label{display:block;font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.2em;
   text-transform:uppercase;color:var(--ink-2);margin-bottom:8px}
 .field .no{position:absolute;right:0;top:0;font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--rule-strong)}
-input[type=text]{width:100%;padding:12px 2px;border:0;border-bottom:1.5px solid var(--rule-strong);
+input[type=text],input[type=password]{width:100%;padding:12px 2px;border:0;border-bottom:1.5px solid var(--rule-strong);
   background:transparent;font-family:"Fraunces",serif;font-size:21px;color:var(--ink)}
-input[type=text]::placeholder{color:#b3a889;font-style:italic}
-input[type=text]:focus{outline:0;border-bottom-color:var(--oxblood)}
+input::placeholder{color:#b3a889;font-style:italic}
+input[type=text]:focus,input[type=password]:focus{outline:0;border-bottom-color:var(--oxblood)}
+#apikey{font-family:"IBM Plex Mono",monospace;font-size:14px;letter-spacing:.01em}
+#apikey::placeholder{font-style:normal;font-size:13px}
+.keyhint{font-family:"IBM Plex Sans",sans-serif;font-size:11px;color:var(--ink-soft);margin-top:7px;line-height:1.5}
+.keyhint a{color:var(--oxblood)}
 
 .drop{margin-top:4px;border:1.5px dashed var(--rule-strong);background:rgba(169,128,58,.05);
   padding:22px 18px;text-align:center;cursor:pointer;transition:.22s ease;position:relative}
@@ -241,6 +245,12 @@ button.go .arw{font-family:"Fraunces",serif;font-size:15px;letter-spacing:0}
         <input type="file" id="file" accept=".pdf,.txt,.csv,.md,.tsv" hidden />
       </div>
 
+      <div class="field">
+        <label for="apikey">Groq API key<span class="no">03</span></label>
+        <input type="password" id="apikey" name="api_key" placeholder="gsk_…  (optional — leave blank if the server holds one)" autocomplete="off" spellcheck="false" />
+        <div class="keyhint">Used only for this one request — sent over HTTPS and never stored. Get a free key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a>.</div>
+      </div>
+
       <button type="submit" class="go" id="go">
         <span class="lbl"><span id="golbl">Typeset the report</span> <span class="arw">→</span></span>
       </button>
@@ -334,6 +344,8 @@ form.addEventListener('submit',async e=>{
   if(!chosen){ status.innerHTML='<div class="msg err">▹ Attach a source document to file the report.</div>'; return; }
 
   const fd=new FormData(); fd.append('company',company); fd.append('document',chosen);
+  const apiKey=document.getElementById('apikey').value.trim();
+  if(apiKey) fd.append('api_key',apiKey);
   btn.disabled=true; golbl.textContent='On the press…';
   status.innerHTML=''; runSteps(status);
 

@@ -72,7 +72,7 @@ def _fast_and_keyed(monkeypatch):
 def _patch_client(monkeypatch, behaviors):
     holder = {}
 
-    def _factory():
+    def _factory(*_a, **_k):   # accepts api_key= like the real Groq client
         client = _FakeClient(behaviors)
         holder["client"] = client
         return client

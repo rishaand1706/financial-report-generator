@@ -7,5 +7,9 @@ __pycache__/
 tests/
 pytest.ini
 requirements-dev.txt
-examples/*.pdf
+examples/
+.coverage
+.coveragerc
+.github/
 AGENT_SESSION_NOTES.md
+DEPLOY.md

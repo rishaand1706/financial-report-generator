@@ -12,7 +12,7 @@ import os
 import re
 import time
 
-import fitz  # PyMuPDF
+from pypdf import PdfReader
 from groq import (
     Groq,
     APIConnectionError,
@@ -46,9 +46,9 @@ def read_document(path: str) -> str:
     """Return plain text from a PDF, TXT, CSV or MD file (with page markers for PDFs)."""
     ext = os.path.splitext(path)[1].lower()
     if ext == ".pdf":
-        doc = fitz.open(path)
-        pages = [f"\n--- page {i + 1} ---\n" + page.get_text("text") for i, page in enumerate(doc)]
-        doc.close()
+        reader = PdfReader(path)
+        pages = [f"\n--- page {i + 1} ---\n" + (page.extract_text() or "")
+                 for i, page in enumerate(reader.pages)]
         text = "".join(pages)
     elif ext in (".txt", ".csv", ".md", ".tsv"):
         with open(path, "r", encoding="utf-8", errors="replace") as f:
@@ -145,19 +145,23 @@ def _retry_after_seconds(err: APIStatusError, attempt: int) -> float:
     return min(BACKOFF_BASE_SEC * (2 ** attempt), BACKOFF_CAP_SEC)
 
 
-def extract_report_data(document_text: str, company_name: str) -> dict:
+def extract_report_data(document_text: str, company_name: str, api_key: str = None) -> dict:
     """Send the (budget-fitted) document to the LLM and return the report dict.
+
+    ``api_key`` — a Groq key supplied per-request (e.g. entered in the web UI);
+    falls back to the ``GROQ_API_KEY`` environment variable when not given.
 
     Retries transient failures (connection/timeout/5xx) with exponential
     backoff, shrinks the document and honours ``Retry-After`` on 413/429, and
     raises :class:`ExtractionError` with a readable message on give-up.
     """
-    if not os.environ.get("GROQ_API_KEY"):
+    key = (api_key or "").strip() or os.environ.get("GROQ_API_KEY")
+    if not key:
         raise ExtractionError(
-            "GROQ_API_KEY is not set. Add it to a .env file or the environment."
+            "No Groq API key. Enter one in the app, or set GROQ_API_KEY in the environment."
         )
 
-    client = Groq()  # uses GROQ_API_KEY from environment
+    client = Groq(api_key=key)
     input_budget_tokens = TPM_LIMIT - COMPLETION_TOKENS - PROMPT_OVERHEAD_TOKENS - 400
     budget_chars = max(6000, int(input_budget_tokens * CHARS_PER_TOKEN))
 
