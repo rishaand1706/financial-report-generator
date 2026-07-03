@@ -72,6 +72,39 @@ def test_peer_table_empty_returns_none():
     assert peer_table_data(None) is None
 
 
+def test_peer_table_infers_columns_when_missing():
+    block = {"rows": [{"values": ["ABC Corp", "100", "15.2"]}]}  # no "columns"
+    data = peer_table_data(block)
+    assert data is not None
+    assert data[1] == ["ABC Corp", "100", "15.2"]  # cells not dropped
+
+
+def test_peer_comparison_without_columns_renders(icici_data):
+    d = validate_and_derive(icici_data)
+    d["peer_comparison"] = {"rows": [{"values": ["ABC Corp", "100", "15.2"]}]}
+    pdf = build_pdf(d)                    # must not crash
+    assert pdf[:5] == b"%PDF-"
+    assert _page_count(pdf) == 4
+
+
+def test_special_chars_do_not_crash_pdf(icici_data):
+    # '&' and '<' are XML metachars for ReportLab Paragraph — common in
+    # financial text (R&D, AT&T, P/E < 15x). Must render, not crash.
+    d = validate_and_derive(icici_data)
+    d["company"]["headline"] = "R&D up; P/E < 15x & margins > 20%"
+    d["company"]["description"] = "AT&T-style rollup <flagship>"
+    d["summary_bullets"] = ["EBITDA & PAT up", "Debt < 1x", "R&D scaled"]
+    d["key_highlights"] = ["Margins > 20% & rising"]
+    d["outlook_valuation"] = "Trades < peers & below history"
+    d["investment_positives"] = ["Cash flow & returns"]
+    d["investment_risks"] = ["FX < forecast"]
+    d["peer_comparison"] = {"columns": ["Company", "P/E"],
+                            "rows": [{"values": ["A&B Ltd", "16"]}]}
+    pdf = build_pdf(d)
+    assert pdf[:5] == b"%PDF-"
+    assert _page_count(pdf) == 4
+
+
 def test_full_report_with_all_new_sections_renders(icici_data):
     d = validate_and_derive(copy.deepcopy(icici_data))
     d["investment_positives"] = ["A", "B"]

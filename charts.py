@@ -34,7 +34,8 @@ def _clean(labels: Sequence, *series: Sequence) -> Optional[List[list]]:
     Returns ``[labels, *aligned_series]`` with non-numeric cells set to ``None``,
     or ``None`` if fewer than two usable data points remain.
     """
-    keep = [i for i, v in enumerate(series[0] or []) if isinstance(v, (int, float))]
+    keep = [i for i, v in enumerate(series[0] or [])
+            if i < len(labels) and isinstance(v, (int, float))]
     if len(keep) < 2:
         return None
     out = [[labels[i] for i in keep]]

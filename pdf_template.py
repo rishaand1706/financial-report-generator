@@ -15,6 +15,7 @@ Missing values render as "—".
 """
 import datetime
 import io
+from xml.sax.saxutils import escape as _xml_escape
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.colors import HexColor, white
@@ -52,6 +53,17 @@ def v(x, dash="—"):
     if x is None or x == [] or (isinstance(x, str) and x.strip().lower() in MISSING_STRINGS):
         return dash
     return str(x)
+
+
+def esc(x) -> str:
+    """XML-escape dynamic text before it is placed in a ReportLab Paragraph.
+
+    ReportLab parses Paragraph strings as mini-XML, so raw '&', '<' or '>' in
+    extracted values (e.g. 'R&D', 'AT&T', 'P/E < 15x') would raise a parser
+    error and crash PDF generation. Intended markup (``<b>``, ``&nbsp;``) is
+    added by the caller *around* the escaped value, so it is preserved.
+    """
+    return _xml_escape("" if x is None else str(x))
 
 
 def _has_values(rows, key="values"):
@@ -102,7 +114,7 @@ def draw_table(c, x, y_top, data, col_widths, header_bg=NAVY, font_size=6.8,
     """Compact striped data table. Returns height used."""
     if max_rows:
         data = data[:max_rows]
-    rows = [[Paragraph(str(cell), ParagraphStyle(
+    rows = [[Paragraph(esc(cell), ParagraphStyle(
                 "cell", fontName="Helvetica-Bold" if r == 0 else "Helvetica",
                 fontSize=font_size, leading=font_size + 2,
                 textColor=white if r == 0 else HexColor("#222222"),
@@ -161,7 +173,7 @@ def two_col_bullets(c, x, y_top, width, left_title, left_items, right_title, rig
         cy = y_top
         cy -= section_title(c, title, cx, cy, col_w, color)
         for it in (items or [])[:6]:
-            cy -= draw_para(c, f"•&nbsp;&nbsp;{it}", cx, cy, col_w, P_BULLET) + 2
+            cy -= draw_para(c, f"•&nbsp;&nbsp;{esc(it)}", cx, cy, col_w, P_BULLET) + 2
         used = max(used, y_top - cy)
     return used
 
@@ -171,6 +183,11 @@ def peer_table_data(block, max_rows=8):
     if not block or not block.get("rows"):
         return None
     cols = block.get("columns") or []
+    if not cols:  # infer width from the widest row so cells aren't dropped
+        width = max((len(r.get("values") or []) for r in block["rows"]), default=0)
+        if width == 0:
+            return None
+        cols = [""] * width
     out = [[v(cc) for cc in cols]]
     for r in block["rows"][:max_rows]:
         vals = (r.get("values") or [])
@@ -315,21 +332,21 @@ def draw_page1(c, d):
         ly -= draw_table(c, M, ly, ann, cw, font_size=6.2) + 8
 
     # RIGHT: headline + description + bullets
-    ry -= draw_para(c, v(co.get("headline"), "Result Update"),
+    ry -= draw_para(c, esc(v(co.get("headline"), "Result Update")),
                     right_x, ry, right_w,
                     ParagraphStyle("h", fontName="Helvetica-Bold", fontSize=12.5, leading=15, textColor=TEAL)) + 4
     if co.get("description"):
-        ry -= draw_para(c, f"<b>{co['description']}</b>", right_x, ry, right_w, P_BODY_DARK) + 5
+        ry -= draw_para(c, f"<b>{esc(co['description'])}</b>", right_x, ry, right_w, P_BODY_DARK) + 5
     for b in (d.get("summary_bullets") or [])[:6]:
-        ry -= draw_para(c, f"•&nbsp;&nbsp;{b}", right_x, ry, right_w, P_BULLET) + 1
+        ry -= draw_para(c, f"•&nbsp;&nbsp;{esc(b)}",right_x, ry, right_w, P_BULLET) + 1
     ry -= 6
 
     # RIGHT: outlook & valuation
     if d.get("outlook_valuation"):
         ry -= section_title(c, "Outlook & Valuation", right_x, ry, right_w)
-        ry -= draw_para(c, d["outlook_valuation"], right_x, ry, right_w) + 4
+        ry -= draw_para(c, esc(d["outlook_valuation"]), right_x, ry, right_w) + 4
         if co.get("rating_rationale"):
-            ry -= draw_para(c, f"<b>{co['rating_rationale']}</b>", right_x, ry, right_w, P_BODY_DARK) + 4
+            ry -= draw_para(c, f"<b>{esc(co['rating_rationale'])}</b>", right_x, ry, right_w, P_BODY_DARK) + 4
     ry -= 4
 
     # RIGHT: quarterly financials
@@ -359,7 +376,7 @@ def draw_page2(c, d, chart_pngs):
     body_w = PAGE_W - 2 * M
     y -= section_title(c, "Key Highlights", M, y, body_w)
     for b in (d.get("key_highlights") or ["No highlights extracted."])[:7]:
-        y -= draw_para(c, f"•&nbsp;&nbsp;{b}", M, y, body_w, P_BULLET) + 2
+        y -= draw_para(c, f"•&nbsp;&nbsp;{esc(b)}",M, y, body_w, P_BULLET) + 2
     y -= 10
 
     # charts grid (2 columns)

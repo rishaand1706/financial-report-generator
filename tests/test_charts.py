@@ -58,6 +58,20 @@ def test_build_all_charts_from_full_data():
     assert all(_is_png(v) for v in out.values())
 
 
+def test_clean_handles_series_longer_than_labels():
+    # A numeric series longer than labels must not IndexError.
+    out = _clean(["Q1", "Q2"], [10, 20, 30, 40])
+    assert out is not None
+    assert out[0] == ["Q1", "Q2"]
+    assert out[1] == [10, 20]
+
+
+def test_bar_line_chart_mismatched_lengths_no_crash():
+    png = bar_line_chart(["Q1", "Q2", "Q3"], [10, 20, 30, 40, 50], [1, 2, 3, 4, 5],
+                         "Revenue", "R", "G")
+    assert _is_png(png)
+
+
 def test_build_all_charts_empty():
     assert build_all_charts(None) == {}
     assert build_all_charts({}) == {}
