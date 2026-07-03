@@ -39,9 +39,31 @@ regressions.
 
 ## Changelog (most recent first)
 
+- **New report sections (page 4, conditional)**: `report_schema.py` gained
+  `investment_positives`, `investment_risks`, `valuation_multiples` (P/E, P/B,
+  EV/EBITDA… by year) and `peer_comparison` (peer table). `pdf_template.py`
+  renders these on a **new page 4 that is added only when at least one section
+  has data** — existing 3-page reports are byte-identical (verified: ICICI
+  fixture PDF is unchanged at 9297 bytes / 3 pages). Nulls render as "—".
+  Test how: `pytest tests/test_features.py`; or eyeball
+  `python -c "..."` building a report with the fields set (see test file).
+- **Hardening** (`extractor.py`, `app.py`, `validator.py`, `charts.py`):
+  - extractor: retries transient failures (connection/timeout/5xx) with
+    exponential backoff, honours `Retry-After` on 429/413, guards a missing
+    API key, tolerant JSON parsing (code fences, prose, trailing commas,
+    non-object). Failures raise `ExtractionError`.
+  - app: CORS + OPTIONS preflight, `/api/health`, `/api/generate` (+ legacy
+    `/generate`), upload size cap, JSON error mapping (400/502/413/500).
+  - validator: recomputes quarterly EBITDA/PAT margin *rows* from Sales/EBITDA/
+    PAT; flags ratings that contradict the implied upside.
+  - charts: sans-serif fallback removes the Helvetica "font not found" warning.
+  - Test how: `pytest` (unit + API tests, LLM mocked).
+- **Test harness**: `tests/` + `pytest.ini` + `requirements-dev.txt`. Smoke
+  test drives validate+build_pdf over `examples/*.json`; unit tests for
+  parse/JSON/derivation; API tests via Flask test client (Groq mocked).
 - **Setup**: created venv, installed deps, wrote `.env` (gitignored — never
   committed). Confirmed the validator+PDF pipeline renders both example
   fixtures offline. Discovered the Groq egress block (above).
 
 ## TODO / remaining
-- (in progress) hardening, tests, features, CORS API, Vercel config — see below.
+- Vercel serverless deploy config (`api/index.py` + `vercel.json`).

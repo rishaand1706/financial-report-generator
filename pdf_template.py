@@ -138,6 +138,47 @@ def generic_table_data(block, max_rows=None, first_col="", currency=None):
     return out
 
 
+def masthead(c, d, right_text=None):
+    """Draw the standard navy masthead band; returns the y just below it."""
+    co = d.get("company") or {}
+    c.setFillColor(NAVY)
+    c.rect(0, PAGE_H - 26, PAGE_W, 26, fill=1, stroke=0)
+    c.setFillColor(white)
+    c.setFont("Helvetica-Bold", 9)
+    c.drawString(M, PAGE_H - 18, BRAND)
+    c.drawRightString(PAGE_W - M, PAGE_H - 18, v(right_text if right_text is not None else co.get("name")))
+    return PAGE_H - 44
+
+
+def two_col_bullets(c, x, y_top, width, left_title, left_items, right_title, right_items):
+    """Render two side-by-side bullet lists (e.g. positives vs risks). Returns
+    the height used (the taller of the two columns)."""
+    gap = 16
+    col_w = (width - gap) / 2
+    cols = [(x, left_title, left_items, GREEN), (x + col_w + gap, right_title, right_items, RED)]
+    used = 0
+    for cx, title, items, color in cols:
+        cy = y_top
+        cy -= section_title(c, title, cx, cy, col_w, color)
+        for it in (items or [])[:6]:
+            cy -= draw_para(c, f"•&nbsp;&nbsp;{it}", cx, cy, col_w, P_BULLET) + 2
+        used = max(used, y_top - cy)
+    return used
+
+
+def peer_table_data(block, max_rows=8):
+    """Build header+rows for the peer-comparison block ({columns, rows:[{values}]})."""
+    if not block or not block.get("rows"):
+        return None
+    cols = block.get("columns") or []
+    out = [[v(cc) for cc in cols]]
+    for r in block["rows"][:max_rows]:
+        vals = (r.get("values") or [])
+        vals = (vals + [None] * len(cols))[: len(cols)]
+        out.append([v(x) for x in vals])
+    return out
+
+
 def footer(c, page_num):
     c.setFillColor(NAVY)
     c.rect(0, 0, PAGE_W, 22, fill=1, stroke=0)
@@ -432,6 +473,55 @@ def draw_page3(c, d):
     footer(c, 3)
 
 
+# ------------------------------------------------------------------- page 4
+
+def page4_has_content(d):
+    """True if any of the page-4 optional sections carries real data."""
+    if (d.get("investment_positives") or []) or (d.get("investment_risks") or []):
+        return True
+    vm = d.get("valuation_multiples") or {}
+    if vm.get("rows") and _has_values(vm["rows"]):
+        return True
+    pc = d.get("peer_comparison") or {}
+    if pc.get("rows") and any(v(x) != "—" for r in pc["rows"] for x in (r.get("values") or [])):
+        return True
+    return False
+
+
+def draw_page4(c, d):
+    co = d.get("company") or {}
+    y = masthead(c, d)
+    body_w = PAGE_W - 2 * M
+
+    y -= section_title(c, "Investment Rationale", M, y, body_w)
+    pos = d.get("investment_positives") or []
+    risk = d.get("investment_risks") or []
+    if pos or risk:
+        y -= two_col_bullets(c, M, y, body_w, "Key Positives", pos, "Key Risks", risk) + 10
+    else:
+        y -= 6
+
+    # Valuation multiples
+    vm = d.get("valuation_multiples") or {}
+    vdata = generic_table_data(vm, max_rows=10, first_col="Multiple")
+    if vdata and _has_values(vm.get("rows")):
+        y -= section_title(c, "Valuation Multiples", M, y, body_w)
+        ncols = len(vdata[0]) - 1
+        cw = [120] + [(body_w - 120) / max(1, ncols)] * ncols
+        y -= draw_table(c, M, y, vdata, cw) + 14
+
+    # Peer comparison
+    pc = d.get("peer_comparison") or {}
+    pdata = peer_table_data(pc, max_rows=8)
+    if pdata and any(v(x) != "—" for r in pc["rows"] for x in (r.get("values") or [])):
+        y -= section_title(c, "Peer Comparison", M, y, body_w)
+        ncols = len(pdata[0])
+        cw = [body_w * 0.28] + [body_w * 0.72 / max(1, ncols - 1)] * (ncols - 1)
+        y -= draw_table(c, M, y, pdata, cw) + 10
+
+    footer(c, 4)
+
+
 # -------------------------------------------------------------------- entry
 
 def build_pdf(data: dict) -> bytes:
@@ -447,5 +537,8 @@ def build_pdf(data: dict) -> bytes:
     c.showPage()
     draw_page3(c, data)
     c.showPage()
+    if page4_has_content(data):
+        draw_page4(c, data)
+        c.showPage()
     c.save()
     return buf.getvalue()

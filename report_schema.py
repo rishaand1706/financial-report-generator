@@ -56,6 +56,17 @@ REPORT_JSON_SPEC = r"""
     "rows": [{"label": "e.g. Sales / Growth (%) / EBITDA / EBITDA Margin (%) / Adj. PAT / EPS / P/E / P/B / ROE (%)", "values": ["strings"]}]
   },
   "key_highlights": ["5-7 strings — detailed commentary bullets (operational drivers, segments, guidance)"],
+  "investment_positives": ["3-5 strings — bull-case points / reasons to own the stock, or [] if none stated"],
+  "investment_risks": ["3-5 strings — key risks to the thesis (macro, execution, regulatory), or [] if none stated"],
+  "valuation_multiples": {
+    "columns": ["2-5 fiscal years, e.g. 'FY24A','FY25E','FY26E'"],
+    "rows": [{"label": "P/E (x) / P/B (x) / EV/EBITDA (x) / EV/Sales (x) / Dividend Yield (%) / ROE (%) / ROCE (%)", "values": ["strings, one per year, null if unknown"]}]
+  },
+  "peer_comparison": {
+    "note": "Only fill if the document names comparable peers/competitors with metrics. Otherwise leave rows [].",
+    "columns": ["Company", "M-Cap", "P/E (x)", "P/B (x)", "ROE (%)", "Div Yld (%)"],
+    "rows": [{"values": ["strings, one per column; the FIRST value is the company/peer name"]}]
+  },
   "estimate_changes": {
     "available": "boolean — true only if old vs new estimates exist in the document",
     "columns": ["e.g. 'FY26E old','FY26E new','Change (%)'"],
@@ -100,4 +111,9 @@ Rules:
 - Missing values must be JSON null — NEVER the string "null", "NA" or "-".
 - Chart series: include only quarters whose figures actually appear in the document. Do NOT
   interpolate or estimate intermediate quarters. Two data points are enough.
+- investment_positives / investment_risks: extract from the document's commentary; if the
+  document states none, return []. Do NOT invent generic boilerplate risks.
+- peer_comparison: ONLY populate rows if the document actually names peer companies with
+  comparable metrics; otherwise return "rows": []. Never fabricate peers or their numbers.
+- valuation_multiples: include only multiples present or directly computable from the document.
 - Respond with a single JSON object matching the spec. No markdown, no commentary."""
