@@ -19,7 +19,6 @@ from groq import (
     APIStatusError,
     APITimeoutError,
     AuthenticationError,
-    InternalServerError,
     RateLimitError,
 )
 
@@ -197,10 +196,9 @@ def extract_report_data(document_text: str, company_name: str) -> dict:
                 budget_chars = int(budget_chars * 0.6)
                 time.sleep(_retry_after_seconds(e, attempt))
                 continue
-            if e.status_code >= 500:                     # transient server error
-                if isinstance(e, InternalServerError) or e.status_code >= 500:
-                    time.sleep(min(BACKOFF_BASE_SEC * (2 ** attempt), BACKOFF_CAP_SEC))
-                    continue
+            if e.status_code >= 500:                     # transient server error: back off
+                time.sleep(min(BACKOFF_BASE_SEC * (2 ** attempt), BACKOFF_CAP_SEC))
+                continue
             raise ExtractionError(f"Groq API error {e.status_code}: {e}") from e
         except (APIConnectionError, APITimeoutError) as e:
             last_err = e
