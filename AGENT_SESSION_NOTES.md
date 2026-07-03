@@ -39,6 +39,22 @@ regressions.
 
 ## Changelog (most recent first)
 
+- **Self code-review + fixes** (6 real issues caught by a review pass over the
+  diff, all fixed with tests; 96 tests passing):
+  - `pdf_template.py`: **XML-escape all dynamic text** before ReportLab
+    Paragraph — raw `&`/`<`/`>` (R&D, AT&T, "P/E < 15x") used to crash the whole
+    report with a paraparser error (latent bug on the core path).
+  - `pdf_template.py`: peer table infers columns from the widest row when
+    `peer_comparison` has rows but no `columns` (was dropping cells + crashing).
+  - `charts.py`: `_clean` no longer IndexErrors when a series is longer than
+    `quarter_labels`.
+  - `generate_report.py`: `--from-json` with no out arg no longer overwrites the
+    input JSON.
+  - `vercel.json`: legacy `/generate` alias now rewritten too (was unreachable
+    on Vercel).
+  - `app.py`: `CORS_ORIGINS` comma-list now reflects the matching request Origin
+    instead of emitting one invalid comma-joined header.
+
 - **DX polish**: `.env.example`, a `Makefile` (`make install-dev`, `make test`,
   `make run`, `make report`), type hints + docstrings on `charts.py`, and a
   dedicated `tests/test_charts.py`. Generalized the validator margin check to
