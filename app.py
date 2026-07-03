@@ -33,6 +33,10 @@ from validator import validate_and_derive
 ALLOWED_EXTS = {".pdf", ".txt", ".csv", ".md", ".tsv"}
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "16"))
 CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
+# Parsed allowlist; "*" (default) allows any origin. A comma-separated list
+# reflects the matching request Origin (a single header value — a comma-joined
+# list is invalid per the CORS spec and rejected by browsers).
+_ALLOWED_ORIGINS = {o.strip() for o in CORS_ORIGINS.split(",") if o.strip()}
 
 app = Flask(__name__, static_folder="static")
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
@@ -42,13 +46,21 @@ app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
 
 @app.after_request
 def _add_cors_headers(resp: Response) -> Response:
-    """Attach permissive CORS headers so a cross-origin SPA can call the API."""
-    resp.headers["Access-Control-Allow-Origin"] = CORS_ORIGINS
+    """Attach CORS headers so a cross-origin SPA can call the API.
+
+    Emits ``Access-Control-Allow-Origin: *`` when configured with ``*``;
+    otherwise reflects the request's Origin only when it is in the allowlist.
+    """
+    if "*" in _ALLOWED_ORIGINS:
+        resp.headers["Access-Control-Allow-Origin"] = "*"
+    else:
+        origin = request.headers.get("Origin")
+        if origin and origin in _ALLOWED_ORIGINS:
+            resp.headers["Access-Control-Allow-Origin"] = origin
+        resp.headers["Vary"] = "Origin"
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
     resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
     resp.headers["Access-Control-Max-Age"] = "3600"
-    if CORS_ORIGINS != "*":
-        resp.headers["Vary"] = "Origin"
     return resp
 
 

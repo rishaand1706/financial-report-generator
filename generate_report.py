@@ -9,6 +9,7 @@ Usage:
   .venv/bin/python generate_report.py --from-json "path/to/data.json" [out.pdf]
 """
 import json
+import os
 import sys
 
 from dotenv import load_dotenv
@@ -20,15 +21,19 @@ from pdf_template import build_pdf
 from validator import validate_and_derive
 
 
-def _write_outputs(data: dict, out_path: str) -> None:
+def _write_outputs(data: dict, out_path: str, source_json: str = None) -> None:
     data = validate_and_derive(data)
     val = data.get("validation") or {}
     print(f"Verification: {val.get('total', 0)} checks — {val.get('counts')}")
 
     json_path = out_path.rsplit(".", 1)[0] + ".json"
-    with open(json_path, "w") as f:
-        json.dump(data, f, indent=2)
-    print(f"Structured data saved to {json_path}")
+    # Never clobber the input file (can happen for --from-json with no out arg).
+    if source_json and os.path.abspath(json_path) == os.path.abspath(source_json):
+        print(f"Skipping sidecar JSON — would overwrite the input {source_json}")
+    else:
+        with open(json_path, "w") as f:
+            json.dump(data, f, indent=2)
+        print(f"Structured data saved to {json_path}")
 
     with open(out_path, "wb") as f:
         f.write(build_pdf(data))
@@ -48,7 +53,7 @@ def main() -> int:
         print(f"Loading extracted data from {json_path} ...")
         with open(json_path) as f:
             data = json.load(f)
-        _write_outputs(data, out_path)
+        _write_outputs(data, out_path, source_json=json_path)
         return 0
 
     if len(args) < 2:

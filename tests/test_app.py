@@ -51,6 +51,21 @@ def test_cors_headers_present(client):
     assert "POST" in r.headers.get("Access-Control-Allow-Methods", "")
 
 
+def test_cors_reflects_allowed_origin(client, monkeypatch):
+    monkeypatch.setattr(app_module, "_ALLOWED_ORIGINS",
+                        {"https://a.example.com", "https://b.example.com"})
+    r = client.get("/api/health", headers={"Origin": "https://b.example.com"})
+    assert r.headers.get("Access-Control-Allow-Origin") == "https://b.example.com"
+    assert "Origin" in r.headers.get("Vary", "")
+
+
+def test_cors_denies_unlisted_origin(client, monkeypatch):
+    monkeypatch.setattr(app_module, "_ALLOWED_ORIGINS", {"https://a.example.com"})
+    r = client.get("/api/health", headers={"Origin": "https://evil.example.com"})
+    # No allow-origin header echoed for a disallowed origin.
+    assert r.headers.get("Access-Control-Allow-Origin") is None
+
+
 def test_preflight_options(client):
     r = client.open("/api/generate", method="OPTIONS")
     assert r.status_code == 204

@@ -28,6 +28,18 @@ def test_from_json_default_output_path(tmp_path, monkeypatch):
     assert (tmp_path / "data.pdf").exists()
 
 
+def test_from_json_does_not_overwrite_input(tmp_path, monkeypatch):
+    # --from-json with no explicit out arg must not clobber the source JSON.
+    src = tmp_path / "data.json"
+    original = open(FIXTURE).read()
+    src.write_text(original)
+    monkeypatch.setattr("sys.argv", ["generate_report.py", "--from-json", str(src)])
+    rc = generate_report.main()
+    assert rc == 0
+    assert src.read_text() == original, "input JSON was overwritten"
+    assert (tmp_path / "data.pdf").exists()
+
+
 def test_no_args_prints_usage(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["generate_report.py"])
     rc = generate_report.main()
