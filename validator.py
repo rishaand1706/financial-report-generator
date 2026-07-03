@@ -46,6 +46,34 @@ def parse_num(s):
     return -abs(val) if neg else val
 
 
+_DICT_FIELDS = ("company", "company_data", "shareholding", "price_performance",
+                "quarterly_financials", "annual_summary", "estimate_changes",
+                "charts", "financial_statements", "valuation_multiples",
+                "peer_comparison")
+_LIST_FIELDS = ("summary_bullets", "key_highlights", "investment_positives",
+                "investment_risks")
+
+
+def _normalize_shape(data: dict) -> dict:
+    """Coerce top-level container fields to their expected type so a
+    wrong-typed value from the LLM (e.g. a string where a dict is expected)
+    can't crash the checks or the renderer. Mutates and returns ``data``."""
+    if not isinstance(data, dict):
+        return {}
+    for k in _DICT_FIELDS:
+        if k in data and not isinstance(data[k], dict):
+            data[k] = {}
+    for k in _LIST_FIELDS:
+        if k in data and not isinstance(data[k], list):
+            data[k] = []
+    fs = data.get("financial_statements")
+    if isinstance(fs, dict):
+        for sk in ("profit_loss", "balance_sheet", "cashflow", "ratios"):
+            if sk in fs and not isinstance(fs[sk], dict):
+                fs[sk] = {}
+    return data
+
+
 def _growth(cur, prev):
     if cur is None or prev in (None, 0):
         return None
@@ -204,7 +232,8 @@ def _check_rating_consistency(data, checks):
     """Flag a rating that contradicts the implied upside (e.g. BUY with
     negative upside, or SELL with positive upside)."""
     co = data.get("company") or {}
-    rating = (co.get("rating") or "").strip().upper()
+    rating_raw = co.get("rating")
+    rating = rating_raw.strip().upper() if isinstance(rating_raw, str) else ""
     ret = parse_num(co.get("return_pct"))
     if not rating or ret is None:
         return
@@ -257,6 +286,7 @@ def _check_chart_margins(data, checks):
 
 def validate_and_derive(data: dict) -> dict:
     """Run all checks; attach results at data['validation']."""
+    data = _normalize_shape(data)
     checks = Checks()
     _check_quarterly(data, checks)
     _check_table_margins(data.get("quarterly_financials"), checks)

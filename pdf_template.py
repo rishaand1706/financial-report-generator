@@ -79,7 +79,7 @@ def _num(x):
 
 
 def rating_color(rating):
-    r = (rating or "").upper()
+    r = str(rating or "").upper()
     if r in ("BUY", "ACCUMULATE"):
         return GREEN
     if r == "HOLD":
