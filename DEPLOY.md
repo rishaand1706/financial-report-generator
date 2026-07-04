@@ -1,60 +1,56 @@
-# Deploying the API to Vercel
+# Deploying to Vercel
 
-This repo is configured to run the Flask API as a Vercel serverless function
-(`@vercel/python`) while leaving the Vite/React frontend to Vercel's zero-config
-framework detection.
+The whole app — Flask API **and** the single-page frontend — runs as one Vercel
+Python serverless function (`@vercel/python`). `vercel.json` routes every request
+to the Flask app, which serves the SPA at `/` and the API at `/api/generate`,
+`/api/health` (and the legacy `/generate` alias).
 
 ## What's already wired up
 
 - `api/index.py` — exposes the Flask WSGI `app` for the Python runtime.
-- `vercel.json` — rewrites `/api/(.*)` to that function; sets memory (1024 MB)
-  and `maxDuration` (60 s, needed because LLM extraction can take 10–30 s).
-- `.vercelignore` — trims dev/test files from the function bundle.
-- `requirements.txt` — the Python runtime installs these for the function.
+- `vercel.json` — rewrites `/(.*)` to the function, bundles `static/**`, sets
+  memory (1024 MB) and `maxDuration` (60 s; LLM extraction can take 10–30 s).
+- `.vercelignore` — trims dev/test files from the bundle.
+- `requirements.txt` — Flask, groq, pypdf, reportlab, python-dotenv. **No
+  matplotlib/PyMuPDF**, so the function is ~25 MB and well under Vercel's limit
+  with fast cold starts.
 
-The rewrite is scoped to `/api/*` only, so the frontend build is untouched:
-Vercel still auto-detects Vite and serves the SPA at `/`, and the SPA calls
-`/api/generate` and `/api/health` on the same origin.
+## API key: no server secret required
 
-## Deploy steps
+The web UI has an optional **Groq API key** field; the key is sent per-request
+(over HTTPS) and never stored. So the deploy works with **no** `GROQ_API_KEY`
+set on Vercel — visitors supply their own. Optionally set a server-side default:
 
-### Option A — Git integration (recommended)
+- `GROQ_API_KEY` — a fallback key so users needn't enter one.
+- `REPORT_MODEL` — defaults to `llama-3.3-70b-versatile`.
+- `CORS_ORIGINS` — defaults to same-origin (no CORS headers). Set to `*` or a
+  comma-separated allowlist only if a *different* origin must call the API.
 
-1. Go to <https://vercel.com/new> and import `rishaand1706/financial-report-generator`.
-2. Framework preset: **Vite** (auto-detected). Leave build settings default.
-3. Add an **Environment Variable**:
-   - `GROQ_API_KEY` = your Groq key  (Production + Preview)
-   - `REPORT_MODEL` = `llama-3.3-70b-versatile`  (optional; this is the default)
-   - `CORS_ORIGINS` = your frontend origin (optional; defaults to `*`)
-4. Deploy. Every push to the connected branch redeploys.
-
-### Option B — Vercel CLI
+## Deploy — Option A: Vercel CLI (fastest)
 
 ```bash
-npm i -g vercel
-vercel login
-vercel link                       # creates .vercel/ (gitignored)
-vercel env add GROQ_API_KEY       # paste the key when prompted
-vercel deploy --prod              # or plain `vercel deploy` for a preview URL
+cd ~/Desktop/financial-report-generator
+vercel login          # choose GitHub; approves in the browser
+vercel --prod         # accept the defaults; prints the production URL
 ```
+
+The first run asks a couple of link questions (scope + project name) — defaults
+are fine. It creates a gitignored `.vercel/` dir and deploys.
+
+## Deploy — Option B: Git integration (auto-deploys)
+
+1. <https://vercel.com/new> → **Import** `rishaand1706/financial-report-generator`.
+2. Framework preset: **Other** (the `vercel.json` drives the build). Leave
+   build/output settings empty.
+3. (Optional) add the env vars above.
+4. **Deploy.** Every push to `main` then redeploys automatically.
 
 ## Verify after deploy
 
 ```bash
 curl https://<your-deployment>.vercel.app/api/health
-# -> {"status":"ok","groq_key_configured":true}
+# -> {"status":"ok","groq_key_configured":false}   # false is fine — see above
 ```
 
-`groq_key_configured` will be `false` until `GROQ_API_KEY` is set in the Vercel
-project — the function still deploys and serves health/CORS without it.
-
-## Caveat: serverless bundle size
-
-The API depends on `matplotlib`, `pymupdf`, `reportlab` and (transitively)
-`numpy`/`pillow`. Unzipped this is a large bundle and may approach Vercel's
-250 MB serverless function limit. If a deploy fails on size:
-
-- Ensure `.vercelignore` is excluding `.venv/`, `tests/`, caches (it does).
-- Consider pinning slimmer wheels or moving PDF/chart rendering to a dedicated
-  function. The report pipeline is already modular (`charts.py`, `pdf_template.py`)
-  so it can be split without touching the request-handling code.
+Then open the deployment URL, paste a Groq key (or rely on a server one), upload
+a results doc, and download the report.
