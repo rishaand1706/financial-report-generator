@@ -33,3 +33,8 @@ __pycache__/
 # Generated reports / local artifacts
 *.pdf
 !examples/**/*.pdf
+
+# Coverage artifacts
+.coverage
+.coverage.*
+htmlcov/

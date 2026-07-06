@@ -27,6 +27,7 @@ from flask import Flask, Response, jsonify, request, send_file, send_from_direct
 load_dotenv()  # reads .env in this directory (GROQ_API_KEY=...)
 
 from extractor import ExtractionError, extract_report_data, read_document
+from market_data import enrich as enrich_market_data
 from pdf_template import build_pdf
 from validator import validate_and_derive
 
@@ -119,6 +120,7 @@ def _build_report_pdf(company: str, upload, api_key: str = None) -> bytes:
             os.unlink(tmp_path)
 
     data = extract_report_data(text, company, api_key=api_key)
+    data = enrich_market_data(data)   # best-effort live Company Data / CMP
     data = validate_and_derive(data)
     return build_pdf(data)
 

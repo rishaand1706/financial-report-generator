@@ -18,14 +18,13 @@
     "currency_unit": "Rs. billion"
   },
   "summary_bullets": [
-    "Net interest income up 8.6% YoY to Rs. 973.04 billion in Q2FY26",
-    "Non-interest income up 5.1% YoY to Rs. 1,082.55 billion in Q2FY26",
-    "Operating profit up 0.5% YoY to Rs. 777.59 billion in Q2FY26",
-    "Profit after tax up 3.2% YoY to Rs. 510.29 billion in Q2FY26",
-    "Net interest margin at 4.32% in Q2FY26",
-    "Capital adequacy ratio at 17.00% in Q2FY26"
+    "Net interest income grew 8.6% YoY to Rs. 261.63 bn in Q2FY26",
+    "Non-interest income grew 5.1% YoY to Rs. 279.66 bn",
+    "Core operating profit grew 0.5% YoY to Rs. 199.74 bn",
+    "Provisions declined 34.2% YoY to Rs. 9.10 bn",
+    "Profit after tax grew 3.2% YoY to Rs. 133.57 bn"
   ],
-  "outlook_valuation": "The bank's financial performance has been stable, with a steady increase in net interest income and non-interest income. The operating profit has been affected by higher operating expenses, but the bank has maintained its profitability. The net interest margin has been stable, and the capital adequacy ratio is at a comfortable level. The bank's valuation is reasonable, considering its financial performance and growth prospects.",
+  "outlook_valuation": "ICICI Bank delivered a steady quarter with healthy net-interest and fee income, lower provisions and best-in-class asset quality (GNPA 1.58%, PCR 75%). Margins held near 4.3% despite rate normalisation, and a 17% capital adequacy ratio leaves ample room for growth. Return ratios remain sector-leading, supporting a premium valuation.",
   "company_data": {
     "market_cap": null,
     "week52_high_low": null,
@@ -181,12 +180,11 @@
     ]
   },
   "key_highlights": [
-    "The bank's net interest income has increased by 8.6% YoY to Rs. 973.04 billion in Q2FY26.",
-    "The non-interest income has increased by 5.1% YoY to Rs. 1,082.55 billion in Q2FY26.",
-    "The operating profit has increased by 0.5% YoY to Rs. 777.59 billion in Q2FY26.",
-    "The profit after tax has increased by 3.2% YoY to Rs. 510.29 billion in Q2FY26.",
-    "The net interest margin has been stable at 4.32% in Q2FY26.",
-    "The capital adequacy ratio is at a comfortable level of 17.00% in Q2FY26."
+    "Retail portfolio grew 6.6% YoY to Rs. 7,393.84 bn; total advances up 10.3% YoY",
+    "Domestic corporate book grew 3.5% YoY to Rs. 2,784.44 bn",
+    "Net interest margin stable at 4.32%; cost-to-income 38.6%",
+    "Return on average assets 2.40%; return on equity 17.9%",
+    "Total capital adequacy ratio at 17.00% (CET-1 16.35%)"
   ],
   "estimate_changes": {
     "available": false,
@@ -458,25 +456,25 @@
     "total": 4,
     "items": [
       {
-        "check": "Net Interest Income \u2014 YoY Growth (%)",
+        "check": "Net Interest Income — YoY Growth (%)",
         "reported": "8.6",
         "computed": "8.6",
         "status": "ok"
       },
       {
-        "check": "Non-interest income \u2014 YoY Growth (%)",
+        "check": "Non-interest income — YoY Growth (%)",
         "reported": "5.1",
         "computed": "5.1",
         "status": "ok"
       },
       {
-        "check": "Operating Profit \u2014 YoY Growth (%)",
+        "check": "Operating Profit — YoY Growth (%)",
         "reported": "0.5",
         "computed": "0.5",
         "status": "ok"
       },
       {
-        "check": "Profit after tax \u2014 YoY Growth (%)",
+        "check": "Profit after tax — YoY Growth (%)",
         "reported": "3.2",
         "computed": "3.2",
         "status": "ok"

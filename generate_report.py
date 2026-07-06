@@ -17,11 +17,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from extractor import ExtractionError, extract_report_data, read_document
+from market_data import enrich as enrich_market_data
 from pdf_template import build_pdf
 from validator import validate_and_derive
 
 
 def _write_outputs(data: dict, out_path: str, source_json: str = None) -> None:
+    data = enrich_market_data(data)   # best-effort live Company Data / CMP
     data = validate_and_derive(data)
     val = data.get("validation") or {}
     print(f"Verification: {val.get('total', 0)} checks — {val.get('counts')}")
@@ -65,7 +67,7 @@ def main() -> int:
 
     print(f"Reading {doc_path} ...")
     text = read_document(doc_path)
-    print(f"Extracting report data for {company} ({len(text):,} chars sent to LLM) ...")
+    print(f"Read {len(text):,} chars from {doc_path}; condensing to the model's token budget ...")
     try:
         data = extract_report_data(text, company)
     except ExtractionError as e:

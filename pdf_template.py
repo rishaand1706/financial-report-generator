@@ -1,60 +1,82 @@
 """
-pdf_template.py — Geojit-style research report layout, rendered with ReportLab.
+pdf_template.py — Equity research report layout, rendered with ReportLab.
 
-Structure mirrors the sample (Eternal-Geojit) in section order:
-  Page 1: masthead + rating box | key-changes strip | left data column
-          (Company Data, Shareholding, Price Performance, annual summary)
-          | right column (headline, description, bullets, Outlook & Valuation,
-          Quarterly Financials table)
-  Page 2: Key highlights, charts grid, Change in Estimates
-  Page 3: Financial statements (P&L / Balance Sheet / Cashflow / Ratios),
-          rating criteria + disclaimer
+A modern take on the sell-side one-pager: a slim ink masthead + wordmark, a
+rating/price header strip, a populated Company Data rail (live market data), an
+editorial right column, then financials, charts, verification and rationale.
 
-All fields come from the dict produced by extractor.py (see report_schema.py).
-Missing values render as "—".
+Typography is IBM Plex Sans (text) + IBM Plex Mono (all figures) embedded from
+./fonts; it degrades to Helvetica if the TTFs are missing. Money figures render
+"Rs." for the rupee sign. All content comes from the dict produced by
+extractor.py / market_data.py (see report_schema.py); missing values collapse.
 """
 import datetime
 import io
+import os
 import re
 from xml.sax.saxutils import escape as _xml_escape
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.colors import HexColor, white
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, Table, TableStyle
 
 from charts import build_all_charts, draw_panel
 
 PAGE_W, PAGE_H = A4
-M = 36  # page margin
+M = 40  # page margin
 
-TEAL = HexColor("#0e7c86")
-NAVY = HexColor("#1b3a5c")
-LIGHT = HexColor("#eef5f5")
-MID = HexColor("#d7e5e6")
-GREY = HexColor("#5a6068")
-ORANGE = HexColor("#e07b39")
-GREEN = HexColor("#1e7d32")
-RED = HexColor("#b3261e")
+# ------------------------------------------------------------------ fonts
+_FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+_FONTS_OK = True
+try:
+    for _name, _file in (("Plex", "IBMPlexSans-Regular.ttf"),
+                         ("Plex-Semi", "IBMPlexSans-SemiBold.ttf"),
+                         ("Plex-Bold", "IBMPlexSans-Bold.ttf"),
+                         ("Mono", "IBMPlexMono-Regular.ttf"),
+                         ("Mono-Med", "IBMPlexMono-Medium.ttf")):
+        pdfmetrics.registerFont(TTFont(_name, os.path.join(_FONT_DIR, _file)))
+except Exception:
+    _FONTS_OK = False
 
+FONT      = "Plex" if _FONTS_OK else "Helvetica"
+FONT_SEMI = "Plex-Semi" if _FONTS_OK else "Helvetica-Bold"
+FONT_BOLD = "Plex-Bold" if _FONTS_OK else "Helvetica-Bold"
+MONO      = "Mono" if _FONTS_OK else "Helvetica"
+MONO_MED  = "Mono-Med" if _FONTS_OK else "Helvetica-Bold"
+
+# ------------------------------------------------------------------ palette
+INK    = HexColor("#0d1b2a")   # near-black navy — text, masthead, footer
+SLATE  = HexColor("#33414f")   # body text
+MUTED  = HexColor("#6b7885")   # labels, captions
+ACCENT = HexColor("#0c6b73")   # petrol teal — section accents, rules
+ACC_2  = HexColor("#0f9d8f")   # lighter teal — chart/detail
+GOLD   = HexColor("#b5892f")   # rating / highlight accent
+POS    = HexColor("#12855a")   # positive
+NEG    = HexColor("#bf3b2b")   # negative
+HAIR   = HexColor("#d9e1e7")   # hairline rules
+ZEBRA  = HexColor("#f5f8f9")   # subtle row tint
+PANEL  = HexColor("#eef3f5")   # light panel background
+WHITE  = white
+
+BRAND_1 = "INSIGHT"
+BRAND_2 = "EQUITY RESEARCH"
 BRAND = "INSIGHT EQUITY RESEARCH"
 
-P_BODY = ParagraphStyle("body", fontName="Helvetica", fontSize=7.6, leading=10, textColor=GREY)
-P_BODY_DARK = ParagraphStyle("bodyd", fontName="Helvetica", fontSize=7.8, leading=10.4, textColor=HexColor("#222222"))
-P_BULLET = ParagraphStyle("bul", parent=P_BODY_DARK, leftIndent=8, bulletIndent=0, spaceAfter=3)
-P_HEAD = ParagraphStyle("head", fontName="Helvetica-Bold", fontSize=10.5, leading=13, textColor=TEAL)
-
+P_BODY      = ParagraphStyle("body", fontName=FONT, fontSize=7.7, leading=10.6, textColor=SLATE)
+P_BODY_DARK = ParagraphStyle("bodyd", fontName=FONT, fontSize=7.9, leading=10.8, textColor=INK)
+P_BULLET    = ParagraphStyle("bul", parent=P_BODY_DARK, leftIndent=9, bulletIndent=0, spaceAfter=3)
 
 MISSING_STRINGS = {"", "null", "none", "na", "n/a", "nan", "-"}
-
-
-# ReportLab's built-in Helvetica/Times fonts have no rupee glyph (U+20B9), so a
-# raw "₹" renders as a tofu box (■). Render it as "Rs." — matches house style.
 _RUPEE_RE = re.compile("₹\\s*")
+_NUMERIC_RE = re.compile(r"^\(?[-+]?(Rs\.?\s*)?[\d,]+(\.\d+)?\)?%?$|^—$|^[-+]?\d")
 
 
 def _pdf_safe(s: str) -> str:
+    # Built-in / subset fonts may lack ₹ (U+20B9); render it as "Rs.".
     return _RUPEE_RE.sub("Rs. ", s)
 
 
@@ -65,18 +87,16 @@ def v(x, dash="—"):
 
 
 def esc(x) -> str:
-    """XML-escape dynamic text before it is placed in a ReportLab Paragraph.
-
-    ReportLab parses Paragraph strings as mini-XML, so raw '&', '<' or '>' in
-    extracted values (e.g. 'R&D', 'AT&T', 'P/E < 15x') would raise a parser
-    error and crash PDF generation. Intended markup (``<b>``, ``&nbsp;``) is
-    added by the caller *around* the escaped value, so it is preserved.
-    """
+    """XML-escape dynamic text for a ReportLab Paragraph (which parses mini-XML).
+    Intended markup (<b>, &nbsp;) is added by callers around the escaped value."""
     return _xml_escape(_pdf_safe("" if x is None else str(x)))
 
 
+def _is_numeric_cell(s: str) -> bool:
+    return bool(_NUMERIC_RE.match(s.strip())) and s.strip() != ""
+
+
 def _has_values(rows, key="values"):
-    """True if any cell in a list of {label, values} rows carries real data."""
     return any(v(cell) != "—" for r in (rows or []) for cell in (r.get(key) or []))
 
 
@@ -90,63 +110,94 @@ def _num(x):
 def rating_color(rating):
     r = str(rating or "").upper()
     if r in ("BUY", "ACCUMULATE"):
-        return GREEN
+        return POS
     if r == "HOLD":
-        return ORANGE
+        return GOLD
     if r in ("REDUCE", "SELL"):
-        return RED
-    return GREY
+        return NEG
+    return MUTED
 
 
 # ---------------------------------------------------------------- primitives
 
+def _text(c, x, y, s, font=FONT, size=8, color=INK, tracking=0.0, right=False, center=False):
+    c.setFillColor(color)
+    c.setFont(font, size)
+    # Letter-spacing via a text object (Canvas has no setCharSpace). Wrap in
+    # save/restore so the Tc char-spacing does NOT leak into later text/tables.
+    if tracking and not (right or center):
+        c.saveState()
+        to = c.beginText(x, y)
+        to.setFont(font, size)
+        to.setCharSpace(tracking)
+        to.textOut(s)
+        c.drawText(to)
+        c.restoreState()
+        return
+    if right:
+        c.drawRightString(x, y, s)
+    elif center:
+        c.drawCentredString(x, y, s)
+    else:
+        c.drawString(x, y, s)
+
+
 def draw_para(c, text, x, y_top, width, style=P_BODY_DARK):
-    """Draw a wrapped paragraph; returns height used."""
     p = Paragraph(text, style)
     w, h = p.wrap(width, 10_000)
     p.drawOn(c, x, y_top - h)
     return h
 
 
-def section_title(c, text, x, y, width, color=TEAL):
+def section_title(c, text, x, y, width, color=ACCENT):
+    """Accent tick + letterspaced label + hairline underline."""
     c.setFillColor(color)
-    c.setFont("Helvetica-Bold", 10)
-    c.drawString(x, y - 9, text)
-    c.setStrokeColor(color)
-    c.setLineWidth(1.2)
-    c.line(x, y - 13, x + width, y - 13)
-    return 18
+    c.rect(x, y - 9.5, 2.6, 9.5, fill=1, stroke=0)
+    _text(c, x + 8, y - 8, text.upper(), FONT_SEMI, 8.4, INK, tracking=0.6)
+    c.setStrokeColor(HAIR)
+    c.setLineWidth(0.8)
+    c.line(x, y - 14, x + width, y - 14)
+    return 19
 
 
-def draw_table(c, x, y_top, data, col_widths, header_bg=NAVY, font_size=6.8,
-               align_right_from=1, title_row=None, max_rows=None):
-    """Compact striped data table. Returns height used."""
+def draw_table(c, x, y_top, data, col_widths, header_bg=INK, font_size=6.8,
+               align_right_from=1, max_rows=None):
+    """Clean data table: ink header, subtle zebra, monospace numeric cells."""
     if max_rows:
         data = data[:max_rows]
-    rows = [[Paragraph(esc(cell), ParagraphStyle(
-                "cell", fontName="Helvetica-Bold" if r == 0 else "Helvetica",
-                fontSize=font_size, leading=font_size + 2,
-                textColor=white if r == 0 else HexColor("#222222"),
-                alignment=2 if (ci >= align_right_from and r > 0) or (r == 0 and ci >= align_right_from) else 0))
-             for ci, cell in enumerate(row)] for r, row in enumerate(data)]
+    rows = []
+    for r, row in enumerate(data):
+        cells = []
+        for ci, cell in enumerate(row):
+            s = esc(cell)
+            numeric = ci >= align_right_from and _is_numeric_cell(str(cell))
+            if r == 0:
+                fn, col, align = FONT_SEMI, WHITE, (2 if ci >= align_right_from else 0)
+            else:
+                fn = MONO if numeric else FONT
+                col = INK
+                align = 2 if numeric else 0
+            cells.append(Paragraph(s, ParagraphStyle(
+                f"c{r}{ci}", fontName=fn, fontSize=font_size, leading=font_size + 2.4,
+                textColor=col, alignment=align)))
+        rows.append(cells)
     t = Table(rows, colWidths=col_widths)
-    style = [
+    t.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), header_bg),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [white, LIGHT]),
-        ("LINEBELOW", (0, 0), (-1, -1), 0.25, MID),
-        ("TOPPADDING", (0, 0), (-1, -1), 1.6),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.6),
-        ("LEFTPADDING", (0, 0), (-1, -1), 3),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
-    ]
-    t.setStyle(TableStyle(style))
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [WHITE, ZEBRA]),
+        ("LINEBELOW", (0, 0), (-1, 0), 0, header_bg),
+        ("LINEBELOW", (0, -1), (-1, -1), 0.6, HAIR),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.6),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+    ]))
     w, h = t.wrapOn(c, sum(col_widths), 10_000)
     t.drawOn(c, x, y_top - h)
     return h
 
 
 def generic_table_data(block, max_rows=None, first_col="", currency=None):
-    """Convert a {columns, rows:[{label, values}]} block into table rows."""
     if not block or not block.get("rows"):
         return None
     cols = block.get("columns") or []
@@ -159,40 +210,45 @@ def generic_table_data(block, max_rows=None, first_col="", currency=None):
     return out
 
 
+def _wordmark(c, x, y):
+    _text(c, x, y, BRAND_1, FONT_BOLD, 8.6, WHITE, tracking=1.2)
+    w = c.stringWidth(BRAND_1, FONT_BOLD, 8.6) + 1.2 * len(BRAND_1)
+    _text(c, x + w + 7, y, BRAND_2, FONT, 8.6, HexColor("#9fb4c2"), tracking=1.2)
+
+
 def masthead(c, d, right_text=None):
-    """Draw the standard navy masthead band; returns the y just below it."""
     co = d.get("company") or {}
-    c.setFillColor(NAVY)
-    c.rect(0, PAGE_H - 26, PAGE_W, 26, fill=1, stroke=0)
-    c.setFillColor(white)
-    c.setFont("Helvetica-Bold", 9)
-    c.drawString(M, PAGE_H - 18, BRAND)
-    c.drawRightString(PAGE_W - M, PAGE_H - 18, v(right_text if right_text is not None else co.get("name")))
-    return PAGE_H - 44
+    c.setFillColor(INK)
+    c.rect(0, PAGE_H - 24, PAGE_W, 24, fill=1, stroke=0)
+    c.setFillColor(ACCENT)
+    c.rect(0, PAGE_H - 24, PAGE_W, 1.6, fill=1, stroke=0)
+    _wordmark(c, M, PAGE_H - 16)
+    _text(c, PAGE_W - M, PAGE_H - 16,
+          v(right_text if right_text is not None else co.get("name")),
+          MONO, 7.6, HexColor("#c4d2dc"), tracking=0.4, right=True)
+    return PAGE_H - 42
 
 
 def two_col_bullets(c, x, y_top, width, left_title, left_items, right_title, right_items):
-    """Render two side-by-side bullet lists (e.g. positives vs risks). Returns
-    the height used (the taller of the two columns)."""
-    gap = 16
+    gap = 18
     col_w = (width - gap) / 2
-    cols = [(x, left_title, left_items, GREEN), (x + col_w + gap, right_title, right_items, RED)]
+    cols = [(x, left_title, left_items, POS), (x + col_w + gap, right_title, right_items, NEG)]
     used = 0
     for cx, title, items, color in cols:
         cy = y_top
         cy -= section_title(c, title, cx, cy, col_w, color)
         for it in (items or [])[:6]:
-            cy -= draw_para(c, f"•&nbsp;&nbsp;{esc(it)}", cx, cy, col_w, P_BULLET) + 2
+            cy -= draw_para(c, f"<font color='#{color.hexval()[2:]}'>•</font>&nbsp;&nbsp;{esc(it)}",
+                            cx, cy, col_w, P_BULLET) + 2
         used = max(used, y_top - cy)
     return used
 
 
 def peer_table_data(block, max_rows=8):
-    """Build header+rows for the peer-comparison block ({columns, rows:[{values}]})."""
     if not block or not block.get("rows"):
         return None
     cols = block.get("columns") or []
-    if not cols:  # infer width from the widest row so cells aren't dropped
+    if not cols:
         width = max((len(r.get("values") or []) for r in block["rows"]), default=0)
         if width == 0:
             return None
@@ -206,209 +262,196 @@ def peer_table_data(block, max_rows=8):
 
 
 def footer(c, page_num):
-    c.setFillColor(NAVY)
-    c.rect(0, 0, PAGE_W, 22, fill=1, stroke=0)
-    c.setFillColor(white)
-    c.setFont("Helvetica", 7)
-    c.drawString(M, 8, BRAND.title())
-    c.drawRightString(PAGE_W - M, 8, f"Page {page_num}")
-    c.drawCentredString(PAGE_W / 2, 8, "Generated report — for demonstration only, not investment advice")
+    c.setStrokeColor(HAIR)
+    c.setLineWidth(0.8)
+    c.line(M, 26, PAGE_W - M, 26)
+    _text(c, M, 17, BRAND, FONT_SEMI, 6.6, MUTED, tracking=0.6)
+    _text(c, PAGE_W / 2, 17, "Generated report · demonstration only · not investment advice",
+          FONT, 6.6, MUTED, center=True)
+    _text(c, PAGE_W - M, 17, f"{page_num:02d}", MONO, 6.6, MUTED, right=True)
 
 
 # ------------------------------------------------------------------- page 1
 
 def draw_page1(c, d):
     co = d.get("company") or {}
-    today = datetime.date.today().strftime("%d %B, %Y")
+    today = datetime.date.today().strftime("%d %b %Y")
+    masthead(c, d, right_text=v(co.get("report_period"), "Result Update"))
 
-    # masthead band
-    c.setFillColor(NAVY)
-    c.rect(0, PAGE_H - 26, PAGE_W, 26, fill=1, stroke=0)
-    c.setFillColor(white)
-    c.setFont("Helvetica-Bold", 9)
-    c.drawString(M, PAGE_H - 18, BRAND)
-    c.drawRightString(PAGE_W - M, PAGE_H - 18, v(co.get("report_period"), "Result Update"))
+    y = PAGE_H - 60
+    _text(c, M, y, "RETAIL EQUITY RESEARCH", FONT_SEMI, 8, ACCENT, tracking=1.4)
+    y -= 22
+    _text(c, M, y, v(co.get("name"), "Company"), FONT_BOLD, 22, INK)
 
-    y = PAGE_H - 44
-    c.setFillColor(TEAL)
-    c.setFont("Helvetica-Bold", 13)
-    c.drawString(M, y, "Retail Equity Research")
-    y -= 24
-    c.setFillColor(NAVY)
-    c.setFont("Helvetica-Bold", 20)
-    c.drawString(M, y, v(co.get("name"), "Company"))
+    # rating pill (top right)
+    rating = v(co.get("rating"), "NOT RATED").upper()
+    rc = rating_color(co.get("rating"))
+    c.setFont(FONT_SEMI, 11)
+    pill_w = c.stringWidth(rating, FONT_SEMI, 11) + 26
+    c.setFillColor(rc)
+    c.roundRect(PAGE_W - M - pill_w, y - 3, pill_w, 21, 3, fill=1, stroke=0)
+    _text(c, PAGE_W - M - pill_w / 2, y + 3, rating, FONT_SEMI, 11, WHITE, center=True)
 
-    # rating box (top right)
-    rb_w, rb_h = 120, 34
-    c.setFillColor(HexColor("#f2f2f2"))
-    c.setStrokeColor(MID)
-    c.roundRect(PAGE_W - M - rb_w, y - 6, rb_w, rb_h, 3, fill=1, stroke=1)
-    c.setFillColor(rating_color(co.get("rating")))
-    c.setFont("Helvetica-Bold", 16)
-    c.drawCentredString(PAGE_W - M - rb_w / 2, y + 6, v(co.get("rating"), "NOT RATED").upper())
+    y -= 15
+    _text(c, M, y, f"Sector · {v(co.get('sector'))}", FONT, 8.4, MUTED)
+    _text(c, PAGE_W - M, y, today, MONO, 7.8, MUTED, right=True)
+    y -= 12
 
-    y -= 16
-    c.setFillColor(GREY)
-    c.setFont("Helvetica", 8.5)
-    c.drawString(M, y, f"Sector:  {v(co.get('sector'))}")
-    c.drawRightString(PAGE_W - M - rb_w - 10, y, today)
-    y -= 8
-    c.setStrokeColor(NAVY)
-    c.setLineWidth(1)
-    c.line(M, y, PAGE_W - M, y)
+    # price / target header strip
+    y = _price_strip(c, co, y)
+    y -= 14
 
-    # key-changes strip
-    y -= 4
-    strip = [
-        ["Stock Type", "Bloomberg", "NSE Code", "BSE Code", "Time Frame",
-         "Target", f"Rs. {_num(co.get('target_price'))}" if co.get("target_price") else "—"],
-        [v(co.get("stock_type")), v(co.get("bloomberg_code")), v(co.get("nse_code")),
-         v(co.get("bse_code")), v(co.get("time_frame")),
-         "CMP", f"Rs. {_num(co.get('cmp'))}" if co.get("cmp") else "—"],
-        ["", "", "", "", "",
-         "Return", f"{v(co.get('return_pct'))}%" if co.get("return_pct") is not None else "—"],
-    ]
-    t = Table(strip, colWidths=[78, 78, 70, 70, 78, 60, 89])
-    t.setStyle(TableStyle([
-        ("FONT", (0, 0), (4, 0), "Helvetica-Bold", 7),
-        ("FONT", (0, 1), (4, 2), "Helvetica", 7.5),
-        ("FONT", (5, 0), (5, -1), "Helvetica-Bold", 8),
-        ("FONT", (6, 0), (6, -1), "Helvetica-Bold", 8),
-        ("TEXTCOLOR", (0, 0), (4, 0), GREY),
-        ("TEXTCOLOR", (5, 0), (6, -1), NAVY),
-        ("BACKGROUND", (5, 0), (6, -1), LIGHT),
-        ("ALIGN", (6, 0), (6, -1), "RIGHT"),
-        ("TOPPADDING", (0, 0), (-1, -1), 2),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-        ("LINEBELOW", (0, -1), (-1, -1), 0.8, NAVY),
-    ]))
-    w, h = t.wrapOn(c, PAGE_W - 2 * M, 200)
-    t.drawOn(c, M, y - h)
-    y -= h + 10
-
-    # ---------------- two columns
-    left_w, gap = 168, 14
+    # two columns
+    left_w, gap = 176, 16
     right_x = M + left_w + gap
     right_w = PAGE_W - M - right_x
     ly = ry = y
 
-    # LEFT: Company Data
-    ly -= section_title(c, "Company Data", M, ly, left_w, NAVY)
-    cd = d.get("company_data") or {}
-    rows = [["Market Cap", v(cd.get("market_cap"))],
-            ["52 Week High–Low", v(cd.get("week52_high_low"))],
-            ["Enterprise Value", v(cd.get("enterprise_value"))],
-            ["Outstanding Shares", v(cd.get("outstanding_shares"))],
-            ["Free Float (%)", v(cd.get("free_float_pct"))],
-            ["Dividend Yield (%)", v(cd.get("dividend_yield_pct"))],
-            ["Avg. Volume", v(cd.get("avg_volume"))],
-            ["Beta", v(cd.get("beta"))],
-            ["Face Value (Rs.)", v(cd.get("face_value"))]]
-    ly -= draw_table(c, M, ly, [["Item", "Value"]] + rows, [96, 72]) + 10
+    # LEFT rail
+    ly = _company_data_rail(c, d, M, ly, left_w)
+    ly = _optional_left_blocks(c, d, M, ly, left_w)
 
-    # LEFT: Shareholding
-    sh = d.get("shareholding") or {}
-    if sh.get("rows") and _has_values(sh["rows"]):
-        ly -= section_title(c, "Shareholding (%)", M, ly, left_w, NAVY)
-        periods = (sh.get("period_labels") or [])[:3]
-        data = [["", *[v(p) for p in periods]]]
-        for r in sh["rows"][:6]:
-            vals = (r.get("values") or [])[: len(periods)]
-            vals += [None] * (len(periods) - len(vals))
-            data.append([v(r.get("category")), *[v(x) for x in vals]])
-        cw = [64] + [(left_w - 64) / max(1, len(periods))] * len(periods)
-        ly -= draw_table(c, M, ly, data, cw) + 10
-
-    # LEFT: Price performance
-    pp = d.get("price_performance") or {}
-    if any(v(x) != "—" for k in ("absolute", "benchmark", "relative") for x in (pp.get(k) or [])):
-        ly -= section_title(c, "Price Performance", M, ly, left_w, NAVY)
-        periods = (pp.get("periods") or ["3 Month", "6 Month", "1 Year"])[:3]
-        def row(lbl, key):
-            vals = (pp.get(key) or [])[:3]
-            vals += [None] * (3 - len(vals))
-            return [lbl, *[v(x) for x in vals]]
-        data = [["", *periods], row("Absolute", "absolute"),
-                row("Benchmark", "benchmark"), row("Relative", "relative")]
-        ly -= draw_table(c, M, ly, data, [52, 39, 39, 38]) + 10
-
-    # LEFT: annual summary (Y.E March)
-    ann = generic_table_data(d.get("annual_summary"), max_rows=14, first_col="Y.E March")
-    if ann:
-        ly -= section_title(c, "Financial Summary", M, ly, left_w, NAVY)
-        ncols = len(ann[0]) - 1
-        cw = [58] + [(left_w - 58) / max(1, ncols)] * ncols
-        ly -= draw_table(c, M, ly, ann, cw, font_size=6.2) + 8
-
-    # RIGHT: headline + description + bullets
-    ry -= draw_para(c, esc(v(co.get("headline"), "Result Update")),
-                    right_x, ry, right_w,
-                    ParagraphStyle("h", fontName="Helvetica-Bold", fontSize=12.5, leading=15, textColor=TEAL)) + 4
+    # RIGHT editorial
+    ry -= draw_para(c, esc(v(co.get("headline"), "Result Update")), right_x, ry, right_w,
+                    ParagraphStyle("h", fontName=FONT_BOLD, fontSize=14, leading=16.5, textColor=INK)) + 6
     if co.get("description"):
-        ry -= draw_para(c, f"<b>{esc(co['description'])}</b>", right_x, ry, right_w, P_BODY_DARK) + 5
+        ry -= draw_para(c, esc(co["description"]), right_x, ry, right_w, P_BODY) + 8
     for b in (d.get("summary_bullets") or [])[:6]:
-        ry -= draw_para(c, f"•&nbsp;&nbsp;{esc(b)}",right_x, ry, right_w, P_BULLET) + 1
-    ry -= 6
+        ry -= draw_para(c, f"<font color='#{ACCENT.hexval()[2:]}'>•</font>&nbsp;&nbsp;{esc(b)}",
+                        right_x, ry, right_w, P_BULLET) + 1
+    ry -= 8
 
-    # RIGHT: outlook & valuation
     if d.get("outlook_valuation"):
         ry -= section_title(c, "Outlook & Valuation", right_x, ry, right_w)
-        ry -= draw_para(c, esc(d["outlook_valuation"]), right_x, ry, right_w) + 4
+        ry -= draw_para(c, esc(d["outlook_valuation"]), right_x, ry, right_w) + 5
         if co.get("rating_rationale"):
             ry -= draw_para(c, f"<b>{esc(co['rating_rationale'])}</b>", right_x, ry, right_w, P_BODY_DARK) + 4
-    ry -= 4
+    ry -= 6
 
-    # RIGHT: quarterly financials
     q = d.get("quarterly_financials") or {}
     qdata = generic_table_data(q, max_rows=11, currency=co.get("currency_unit"))
     if qdata:
         ry -= section_title(c, v(q.get("title"), "Quarterly Financials"), right_x, ry, right_w)
         ncols = len(qdata[0]) - 1
-        cw = [right_w * 0.24] + [right_w * 0.76 / max(1, ncols)] * ncols
+        cw = [right_w * 0.28] + [right_w * 0.72 / max(1, ncols)] * ncols
         ry -= draw_table(c, right_x, ry, qdata, cw) + 6
 
     footer(c, 1)
+
+
+def _price_strip(c, co, y):
+    """Target / CMP / Return tiles + ticker metadata, in a light panel."""
+    h = 30
+    c.setFillColor(PANEL)
+    c.rect(M, y - h, PAGE_W - 2 * M, h, fill=1, stroke=0)
+    # three value tiles on the right
+    tiles = [("TARGET", f"Rs. {_num(co.get('target_price'))}" if co.get("target_price") else "—", INK),
+             ("CMP", f"Rs. {_num(co.get('cmp'))}" if co.get("cmp") else "—", INK),
+             ("RETURN", f"{v(co.get('return_pct'))}%" if co.get("return_pct") is not None else "—",
+              POS if (isinstance(co.get("return_pct"), (int, float)) and co["return_pct"] >= 0) else
+              (NEG if isinstance(co.get("return_pct"), (int, float)) else INK))]
+    tw = 78
+    tx0 = PAGE_W - M - tw * 3
+    for i, (lbl, val, col) in enumerate(tiles):
+        tx = tx0 + i * tw
+        if i:
+            c.setStrokeColor(HAIR); c.setLineWidth(0.8); c.line(tx, y - h + 6, tx, y - 6)
+        _text(c, tx + 10, y - 12, lbl, FONT_SEMI, 6.4, MUTED, tracking=0.8)
+        _text(c, tx + 10, y - 23, val, MONO_MED, 9.5, col)
+    # left metadata
+    meta = [("Type", v(co.get("stock_type"))), ("NSE", v(co.get("nse_code"))),
+            ("BSE", v(co.get("bse_code"))), ("Bloomberg", v(co.get("bloomberg_code")))]
+    mx = M + 12
+    _text(c, mx, y - 12, "LISTING", FONT_SEMI, 6.4, MUTED, tracking=0.8)
+    parts = "   ".join(f"{k} {val}" for k, val in meta if val != "—") or "—"
+    _text(c, mx, y - 23, parts, MONO, 7.4, SLATE)
+    return y - h
+
+
+def _company_data_rail(c, d, x, y, w):
+    y -= section_title(c, "Company Data", x, y, w, INK)
+    cd = d.get("company_data") or {}
+    fields = [("Market Cap", cd.get("market_cap")), ("52-Wk High–Low", cd.get("week52_high_low")),
+              ("Enterprise Value", cd.get("enterprise_value")), ("Shares O/S", cd.get("outstanding_shares")),
+              ("Free Float", cd.get("free_float_pct")), ("Dividend Yield", cd.get("dividend_yield_pct")),
+              ("Avg Volume", cd.get("avg_volume")), ("Beta", cd.get("beta")),
+              ("Face Value", cd.get("face_value"))]
+    # only show rows that have data (no wall of "—")
+    fields = [(k, v(val)) for k, val in fields if v(val) != "—"]
+    if not fields:
+        return y
+    for i, (k, val) in enumerate(fields):
+        ry = y - i * 13.5
+        if i % 2:
+            c.setFillColor(ZEBRA); c.rect(x, ry - 4, w, 13.5, fill=1, stroke=0)
+        _text(c, x + 2, ry, k, FONT, 7.4, MUTED)
+        _text(c, x + w - 2, ry, val, MONO, 7.6, INK, right=True)
+    y -= len(fields) * 13.5 + 6
+    if (d.get("company") or {}).get("market_data_source"):
+        _text(c, x + 2, y, f"Live data · {d['company']['market_data_source']}", FONT, 5.8, MUTED)
+        y -= 10
+    return y - 6
+
+
+def _optional_left_blocks(c, d, x, y, w):
+    sh = d.get("shareholding") or {}
+    if sh.get("rows") and _has_values(sh["rows"]):
+        y -= section_title(c, "Shareholding (%)", x, y, w, INK)
+        periods = (sh.get("period_labels") or [])[:3]
+        data = [["", *[v(p) for p in periods]]]
+        for r in sh["rows"][:6]:
+            vals = (r.get("values") or [])[: len(periods)]
+            vals += [None] * (len(periods) - len(vals))
+            data.append([v(r.get("category")), *[v(x2) for x2 in vals]])
+        cw = [70] + [(w - 70) / max(1, len(periods))] * len(periods)
+        y -= draw_table(c, x, y, data, cw) + 12
+
+    ann = generic_table_data(d.get("annual_summary"), max_rows=14, first_col="Y.E March")
+    if ann:
+        y -= section_title(c, "Financial Summary", x, y, w, INK)
+        ncols = len(ann[0]) - 1
+        cw = [58] + [(w - 58) / max(1, ncols)] * ncols
+        y -= draw_table(c, x, y, ann, cw, font_size=6.2) + 8
+    return y
 
 
 # ------------------------------------------------------------------- page 2
 
 def draw_page2(c, d, chart_pngs):
     co = d.get("company") or {}
-    c.setFillColor(NAVY)
-    c.rect(0, PAGE_H - 26, PAGE_W, 26, fill=1, stroke=0)
-    c.setFillColor(white)
-    c.setFont("Helvetica-Bold", 9)
-    c.drawString(M, PAGE_H - 18, BRAND)
-    c.drawRightString(PAGE_W - M, PAGE_H - 18, v(co.get("name")))
-
-    y = PAGE_H - 44
+    masthead(c, d)
+    y = PAGE_H - 60
     body_w = PAGE_W - 2 * M
+
     y -= section_title(c, "Key Highlights", M, y, body_w)
     for b in (d.get("key_highlights") or ["No highlights extracted."])[:7]:
-        y -= draw_para(c, f"•&nbsp;&nbsp;{esc(b)}",M, y, body_w, P_BULLET) + 2
-    y -= 10
+        y -= draw_para(c, f"<font color='#{ACCENT.hexval()[2:]}'>•</font>&nbsp;&nbsp;{esc(b)}",
+                       M, y, body_w, P_BULLET) + 2
+    y -= 12
 
-    # charts grid (2 columns)
     if chart_pngs:
+        y -= section_title(c, "Performance Charts", M, y, body_w)
         order = [k for k in ("revenue", "ebitda", "pat", "segment") if k in chart_pngs]
-        cw = (body_w - 16) / 2
-        ch = cw * 0.60
-        x_positions = [M, M + cw + 16]
+        cw = (body_w - 18) / 2
+        ch = cw * 0.62
+        x_positions = [M, M + cw + 18]
         row_y = y
         for i, key in enumerate(order[:4]):
             col = i % 2
             if col == 0 and i > 0:
-                row_y -= ch + 12
+                row_y -= ch + 16
+            # panel card
+            c.setStrokeColor(HAIR); c.setLineWidth(0.8)
+            c.rect(x_positions[col] - 4, row_y - ch - 4, cw + 8, ch + 8, fill=0, stroke=1)
             draw_panel(c, chart_pngs[key], x_positions[col], row_y - ch, cw, ch)
-        y = row_y - ch - 18
+        y = row_y - ch - 22
 
-    # change in estimates
     est = d.get("estimate_changes") or {}
     if est.get("available") and est.get("rows"):
         y -= section_title(c, "Change in Estimates", M, y, body_w)
         data = generic_table_data(est, max_rows=8, first_col="Metric")
         ncols = len(data[0]) - 1
-        cwid = [110] + [(body_w - 110) / max(1, ncols)] * ncols
+        cwid = [120] + [(body_w - 120) / max(1, ncols)] * ncols
         y -= draw_table(c, M, y, data, cwid) + 6
 
     footer(c, 2)
@@ -418,56 +461,43 @@ def draw_page2(c, d, chart_pngs):
 
 def draw_page3(c, d):
     co = d.get("company") or {}
-    c.setFillColor(NAVY)
-    c.rect(0, PAGE_H - 26, PAGE_W, 26, fill=1, stroke=0)
-    c.setFillColor(white)
-    c.setFont("Helvetica-Bold", 9)
-    c.drawString(M, PAGE_H - 18, BRAND)
-    c.drawRightString(PAGE_W - M, PAGE_H - 18, v(co.get("name")))
-
-    y = PAGE_H - 44
+    masthead(c, d)
+    y = PAGE_H - 60
     body_w = PAGE_W - 2 * M
     unit = co.get("currency_unit")
-    fs_title = f"Financial Statements ({unit})" if unit else "Financial Statements"
-    y -= section_title(c, fs_title, M, y, body_w)
+    y -= section_title(c, f"Financial Statements ({unit})" if unit else "Financial Statements", M, y, body_w)
 
     fs = d.get("financial_statements") or {}
-    col_w = (body_w - 16) / 2
-    xs = [M, M + col_w + 16]
-    heights = [y, y]  # independent y-cursor per column
-
+    col_w = (body_w - 18) / 2
+    xs = [M, M + col_w + 18]
+    heights = [y, y]
     for i, key in enumerate(("profit_loss", "balance_sheet", "cashflow", "ratios")):
         block = fs.get(key) or {}
         data = generic_table_data(block, max_rows=14)
         col = i % 2
         cy = heights[col]
-        title = v(block.get("title"), key.replace("_", " ").title())
-        c.setFillColor(NAVY)
-        c.setFont("Helvetica-Bold", 8.5)
-        c.drawString(xs[col], cy - 8, title)
-        cy -= 14
+        _text(c, xs[col], cy - 8, v(block.get("title"), key.replace("_", " ").title()),
+              FONT_SEMI, 8.4, ACCENT, tracking=0.4)
+        cy -= 15
         if data:
             ncols = len(data[0]) - 1
             cwid = [col_w * 0.40] + [col_w * 0.60 / max(1, ncols)] * ncols
             cy -= draw_table(c, xs[col], cy, data, cwid, font_size=6.0)
         else:
             cy -= draw_para(c, "Not available in source document.", xs[col], cy, col_w, P_BODY)
-        heights[col] = cy - 14
-
+        heights[col] = cy - 16
     y = min(heights) - 4
 
-    # data verification (from validator.py)
     val = d.get("validation") or {}
     if val.get("total"):
-        y -= section_title(c, "Data Verification", M, y, body_w, NAVY)
+        y -= section_title(c, "Data Verification", M, y, body_w)
         cnt = val.get("counts") or {}
-        summary = (f"{val['total']} arithmetic checks run against extracted figures — "
+        summary = (f"{val['total']} arithmetic checks run against the extracted figures — "
                    f"{cnt.get('ok', 0)} consistent, {cnt.get('filled', 0)} filled from raw data, "
                    f"{cnt.get('corrected', 0)} corrected, {cnt.get('mismatch', 0)} flagged, "
-                   f"{cnt.get('skipped', 0)} skipped (different basis). Growth rates, margins and "
-                   f"implied returns are recomputed in code from the underlying values; the model's "
-                   f"arithmetic is not trusted.")
-        y -= draw_para(c, summary, M, y, body_w, P_BODY_DARK) + 5
+                   f"{cnt.get('skipped', 0)} skipped. Growth rates, margins and implied returns are "
+                   f"recomputed in code from the underlying values; the model's arithmetic is not trusted.")
+        y -= draw_para(c, summary, M, y, body_w, P_BODY) + 6
         flagged = [it for it in (val.get("flagged") or []) if it["status"] != "filled"][:6]
         if flagged:
             rows = [["Check", "Reported", "Recomputed", "Status"]]
@@ -477,30 +507,26 @@ def draw_page3(c, d):
         else:
             y -= 4
 
-    # rating criteria + disclaimer
-    y -= section_title(c, "Investment Rating Criteria", M, y, body_w, NAVY)
+    y -= section_title(c, "Investment Rating Criteria", M, y, body_w)
     data = [["Rating", "Large Caps", "Mid Caps", "Small Caps"],
             ["Buy", "Upside above 10%", "Upside above 15%", "Upside above 20%"],
             ["Accumulate", "—", "Upside 10%–15%", "Upside 10%–20%"],
             ["Hold", "Upside 0%–10%", "Upside 0%–10%", "Upside 0%–10%"],
-            ["Reduce/Sell", "Downside more than 0%", "Downside more than 0%", "Downside more than 0%"]]
-    y -= draw_table(c, M, y, data, [70, (body_w - 70) / 3] * 1 + [(body_w - 70) / 3, (body_w - 70) / 3],
-                    font_size=6.4, align_right_from=99) + 10
+            ["Reduce/Sell", "Downside > 0%", "Downside > 0%", "Downside > 0%"]]
+    y -= draw_table(c, M, y, data, [72] + [(body_w - 72) / 3] * 3, font_size=6.4, align_right_from=99) + 12
 
-    disclaimer = ("DISCLAIMER: This report was generated automatically from a user-supplied document using a "
+    disclaimer = ("DISCLAIMER — This report was generated automatically from a user-supplied document using a "
                   "large language model. Figures are extracted, not audited, and may contain errors or omissions. "
                   "It is provided for demonstration purposes only and is not investment research, investment "
                   "advice, or a recommendation to buy or sell any security. Investments in securities markets are "
                   "subject to market risks. Please verify all figures against original company filings.")
-    draw_para(c, disclaimer, M, y, body_w, ParagraphStyle("disc", parent=P_BODY, fontSize=6.4, leading=8.4))
-
+    draw_para(c, disclaimer, M, y, body_w, ParagraphStyle("disc", parent=P_BODY, fontSize=6.3, leading=8.6, textColor=MUTED))
     footer(c, 3)
 
 
 # ------------------------------------------------------------------- page 4
 
 def page4_has_content(d):
-    """True if any of the page-4 optional sections carries real data."""
     if (d.get("investment_positives") or []) or (d.get("investment_risks") or []):
         return True
     vm = d.get("valuation_multiples") or {}
@@ -513,33 +539,31 @@ def page4_has_content(d):
 
 
 def draw_page4(c, d):
-    co = d.get("company") or {}
-    y = masthead(c, d)
+    masthead(c, d)
+    y = PAGE_H - 60
     body_w = PAGE_W - 2 * M
 
     pos = d.get("investment_positives") or []
     risk = d.get("investment_risks") or []
     if pos or risk:
         y -= section_title(c, "Investment Rationale", M, y, body_w)
-        y -= two_col_bullets(c, M, y, body_w, "Key Positives", pos, "Key Risks", risk) + 10
+        y -= two_col_bullets(c, M, y, body_w, "Key Positives", pos, "Key Risks", risk) + 12
 
-    # Valuation multiples
     vm = d.get("valuation_multiples") or {}
     vdata = generic_table_data(vm, max_rows=10, first_col="Multiple")
     if vdata and _has_values(vm.get("rows")):
         y -= section_title(c, "Valuation Multiples", M, y, body_w)
         ncols = len(vdata[0]) - 1
-        cw = [120] + [(body_w - 120) / max(1, ncols)] * ncols
-        y -= draw_table(c, M, y, vdata, cw) + 14
+        cw = [130] + [(body_w - 130) / max(1, ncols)] * ncols
+        y -= draw_table(c, M, y, vdata, cw) + 16
 
-    # Peer comparison
     pc = d.get("peer_comparison") or {}
     pdata = peer_table_data(pc, max_rows=8)
     if pdata and any(v(x) != "—" for r in pc["rows"] for x in (r.get("values") or [])):
         y -= section_title(c, "Peer Comparison", M, y, body_w)
         ncols = len(pdata[0])
         cw = [body_w * 0.28] + [body_w * 0.72 / max(1, ncols - 1)] * (ncols - 1)
-        y -= draw_table(c, M, y, pdata, cw) + 10
+        y -= draw_table(c, M, y, pdata, cw, align_right_from=1) + 10
 
     footer(c, 4)
 
@@ -550,9 +574,7 @@ def build_pdf(data: dict) -> bytes:
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     c.setTitle(f"{(data.get('company') or {}).get('name', 'Company')} — Research Report")
-
     chart_pngs = build_all_charts(data.get("charts"))
-
     draw_page1(c, data)
     c.showPage()
     draw_page2(c, data, chart_pngs)

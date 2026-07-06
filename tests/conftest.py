@@ -10,6 +10,9 @@ import os
 
 import pytest
 
+# Keep the suite hermetic: never let market_data.enrich hit the network.
+os.environ["MARKET_DATA"] = "0"
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXAMPLES = os.path.join(ROOT, "examples")
 

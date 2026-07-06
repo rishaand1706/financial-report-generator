@@ -1,67 +1,82 @@
-# Financial Research Report Generator
+# Insight — AI Equity Research Report Generator
 
-Upload a company's financial context document (results presentation PDF, TXT, CSV, MD)
-and get back a downloadable, auto-filled **Geojit-style equity research report PDF** —
-tables, narrative sections, and charts included.
+Turn a company's quarterly **results deck** into a polished, broker-style **equity
+research report PDF** — tables, narrative, live market data and charts — in about a
+minute. Upload a PDF/TXT/CSV, get back a downloadable report.
+
+<p align="center">
+  <img src="assets/report-page1.png" width="49%" alt="Report page 1 — masthead, live market data, financials"/>
+  <img src="assets/report-page2.png" width="49%" alt="Report page 2 — highlights and charts"/>
+</p>
+
+> **Live demo:** _add your Vercel URL here_ · paste a free [Groq API key](https://console.groq.com/keys) in the app — nothing is stored.
+
+---
+
+## What it does
+
+A language model reads the source document and fills a strict report schema; the
+numbers are then **re-checked in code** (the model's arithmetic is never trusted),
+enriched with **live market data**, and typeset into a 3–4 page PDF that mirrors a
+real sell-side note. It adapts to the company — a bank renders NII/deposits/asset
+quality; an industrial renders revenue/EBITDA/debt — with no per-company code.
 
 ## How it works
 
 ```
-Upload (PDF/TXT/CSV) ──► extractor.py ──► LLM (Groq) fills the report schema (JSON)
-                                              │
-static/index.html  ◄── app.py (Flask) ◄── pdf_template.py + charts.py ──► final PDF
+ upload (PDF/TXT/CSV)
+        │
+        ▼
+ extractor.py ── condense to token budget ──► Groq LLM ──► report JSON (schema-locked)
+        │                                                        │
+ market_data.py ── live quote by ticker (Yahoo, stdlib) ────────┤
+        │                                                        ▼
+        └──────────────────────────────► validator.py ── recompute growth %, margins,
+                                                           implied return; flag mismatches
+                                                                 │
+ static/index.html ◄── app.py (Flask) ◄── pdf_template.py + charts.py ──► PDF
 ```
 
-1. **Extraction** — `extractor.py` pulls text from the upload (PyMuPDF for PDFs) and
-   sends it to an LLM via the Groq API with a strict JSON spec. The model returns
-   structured tables *and* written narrative (headline, summary bullets, outlook
-   paragraph, key highlights) plus numeric series for charts.
-2. **PDF generation** — `pdf_template.py` (ReportLab) renders a 3-page report that
-   mirrors the sample's section order: masthead + rating box, key-changes strip,
-   company data / shareholding / price performance / financial summary,
-   outlook & valuation, quarterly financials → key highlights + charts + change in
-   estimates → full financial statements + rating criteria + disclaimer.
-   `charts.py` (matplotlib) draws revenue / EBITDA / PAT bar+line charts and a
-   segment-mix donut.
-   An optional **4th page** (investment rationale, valuation multiples, peer
-   comparison) is appended only when the source document yields that data.
-3. **Missing data** — any field the model can't find is `null` and renders as "—";
-   whole sections (estimate changes, segment chart, page 4, etc.) are skipped when empty.
+## Highlights
 
-## Where the template fields are defined
+- **Trust-but-verify numbers.** `validator.py` recomputes every growth %, margin and
+  implied return from the underlying figures, **fills** gaps, **corrects** small errors
+  and **flags** irreconcilable ones in a "Data Verification" section on the report
+  itself. The model's arithmetic is never taken on faith.
+- **Prompt discipline for real tables.** The extractor is hardened against the classic
+  results-deck traps — pairing a *quarterly* growth % with a *full-year* value, footnote
+  superscripts bleeding into figures (`4.27²` → `4.272`), and standalone/consolidated
+  mixing.
+- **Live market data, zero dependencies.** `market_data.py` resolves a ticker from the
+  company name and pulls market cap, 52-wk range, beta, dividend yield, shares and CMP
+  from Yahoo Finance using **only the Python standard library** (cookie/crumb handshake
+  and all) — so the Company Data rail is populated, not a wall of "—".
+- **Native vector charts, no matplotlib.** `charts.py` draws bar+line and donut charts
+  directly onto the ReportLab canvas. Dropping matplotlib **and** PyMuPDF took the
+  serverless bundle from **~180 MB to ~25 MB** with fast cold starts.
+- **Graceful degradation.** Anything absent from the source is `null` → renders as "—" or
+  the whole section collapses. Optional page 4 (rationale, valuation multiples, peers) is
+  appended only when the data exists.
+- **Typeset, not templated.** Embedded IBM Plex Sans + Plex Mono (monospace figures),
+  a restrained ink/teal palette, hairline-ruled tables and a proper masthead.
 
-**`report_schema.py`** — single source of truth. `REPORT_JSON_SPEC` lists every field
-the PDF can render, and is embedded verbatim in the extraction prompt. To add a field:
-add it to the spec, then render it in `pdf_template.py`. Statement tables are generic
-`{columns, rows:[{label, values}]}` blocks, so new companies/industries (banks vs
-industrials vs IT) work without code changes.
-
-## Run it
+## Run it locally
 
 ```bash
-cd financial-report-generator
 python3 -m venv .venv
-.venv/bin/pip install flask groq pymupdf matplotlib reportlab python-dotenv
+.venv/bin/pip install -r requirements.txt
+echo 'GROQ_API_KEY=gsk_your_key_here' > .env      # or paste a key in the web UI
 
-# put your key in .env:
-echo 'GROQ_API_KEY=gsk_your_key_here' > .env
-
-.venv/bin/python app.py        # then open http://127.0.0.1:5050
+.venv/bin/python app.py        # → http://127.0.0.1:5050
 ```
 
-Enter a company name, choose a document, click **Generate & Download PDF**.
-
-### CLI (no UI)
+**CLI** (writes the PDF and the extracted JSON side by side):
 
 ```bash
-.venv/bin/python generate_report.py "ICICI Bank" ~/Downloads/"ICICI Q2FY26.pdf" examples/icici.pdf
+.venv/bin/python generate_report.py "ICICI Bank" ~/Downloads/"ICICI Q2FY26.pdf" out.pdf
 ```
 
-Also writes the extracted JSON next to the PDF so you can inspect/debug the mapping.
-
-To re-render a PDF from a saved extractor JSON **without calling the LLM**
-(offline; handy when the Groq API is unavailable or for iterating on the
-template):
+**Offline** — re-render from a saved extractor JSON without calling the LLM:
 
 ```bash
 .venv/bin/python generate_report.py --from-json examples/ICICI_Bank_Research_Report.json out.pdf
@@ -69,59 +84,49 @@ template):
 
 ## HTTP API
 
-The Flask app exposes a small JSON/PDF API (CORS-enabled, so a separately
-hosted single-page frontend can call it):
-
 | Method & path | Body | Returns |
 |---|---|---|
 | `GET /api/health` | — | `{"status":"ok","groq_key_configured":bool}` |
-| `POST /api/generate` | multipart `company`, `document` | `application/pdf` (attachment) |
-| `POST /generate` | same as above | legacy alias of `/api/generate` |
+| `POST /api/generate` | multipart `company`, `document`, optional `api_key` | `application/pdf` |
+| `POST /generate` | same | legacy alias |
 
-Errors are always JSON: `{"error": "..."}` with `400` (bad input), `413` (file
-too large), `502` (LLM/upstream failure) or `500`.
+Errors are always JSON `{"error": "..."}` — `400` bad input, `413` too large, `502`
+LLM/upstream failure, `500` otherwise.
 
-## Configuration (env vars / .env)
+## Configuration
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `GROQ_API_KEY` | — | **required** |
-| `REPORT_MODEL` | `llama-3.3-70b-versatile` | Groq model for extraction |
+| `GROQ_API_KEY` | — | server-side key (optional — users can supply one in the UI) |
+| `REPORT_MODEL` | `llama-3.3-70b-versatile` | Groq extraction model |
+| `MARKET_DATA` | `1` | set `0` to disable the live market-data fetch |
 | `REPORT_TPM_LIMIT` | `12000` | tokens/min budget the document is condensed to fit |
-| `REPORT_COMPLETION_TOKENS` | `4000` | max completion tokens requested |
-| `REPORT_MAX_ATTEMPTS` | `4` | retry attempts for transient/rate-limit errors |
-| `REPORT_BACKOFF_SEC` | `3` | base seconds for exponential backoff |
-| `MAX_UPLOAD_MB` | `16` | max upload size accepted by the API |
-| `CORS_ORIGINS` | `*` | allowed CORS origin(s) for the API |
-| `PORT` | `5050` | local dev server port |
+| `CORS_ORIGINS` | _same-origin_ | `*` or a comma-separated allowlist to enable CORS |
+| `MAX_UPLOAD_MB` | `16` | max upload size |
 
 ## Testing
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest
 ```
 
-The suite runs entirely offline — it drives validation, chart rendering and PDF
-assembly against the `examples/*.json` fixtures and mocks the Groq call for the
-API tests, so no network or API key is needed. CI runs it on every push/PR
-(`.github/workflows/ci.yml`).
+129 tests, fully offline — they drive validation, chart rendering and PDF assembly
+against the `examples/*.json` fixtures and mock the Groq call and market-data fetch,
+so no network or API key is needed. CI runs them on Python 3.11 & 3.12 on every push.
 
 ## Deploy
 
-See [`DEPLOY.md`](DEPLOY.md) for deploying the API to Vercel serverless
-(`api/index.py` + `vercel.json`).
+One Vercel Python function serves the API **and** the SPA; see
+[`DEPLOY.md`](DEPLOY.md). No server-side key required (users bring their own).
 
 ## Tech
 
-Python, Flask, Groq SDK, PyMuPDF (input PDFs), ReportLab (output PDF),
-matplotlib (charts), vanilla HTML/JS UI.
+Python · Flask · Groq · pypdf (input) · ReportLab (output + native vector charts) ·
+Yahoo Finance via stdlib · IBM Plex fonts · vanilla HTML/JS UI · pytest + GitHub Actions.
 
-## Examples
+---
 
-`examples/` contains generated reports from the provided test documents
-(ICICI Bank Q2FY26 presentation → bank-style statements; JSW Energy Q2FY26 →
-industrial-style statements), demonstrating two input formats and graceful
-handling of fields absent from the source (e.g. no broker target price).
-
-> Generated reports are demonstrations, not investment advice.
+> Generated reports are automated demonstrations built from a user-supplied document —
+> **not investment research or advice.** Figures are extracted, not audited; verify
+> against original filings.
