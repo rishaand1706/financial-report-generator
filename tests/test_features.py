@@ -5,7 +5,7 @@ import copy
 import fitz  # PyMuPDF, already a runtime dep
 
 from validator import validate_and_derive
-from pdf_template import build_pdf, page4_has_content, peer_table_data
+from pdf_template import build_pdf, generic_table_data, page4_has_content, peer_table_data
 
 
 def _page_count(pdf_bytes):
@@ -115,3 +115,37 @@ def test_full_report_with_all_new_sections_renders(icici_data):
     pdf = build_pdf(d)
     assert pdf[:5] == b"%PDF-"
     assert _page_count(pdf) == 4
+
+
+# ------------------------------------------------- empty row/column pruning
+
+def test_generic_table_drops_all_dash_column():
+    block = {"columns": ["FY25", "FY26"],
+             "rows": [{"label": "NII", "values": ["811.65", None]},
+                      {"label": "PAT", "values": ["472.27", None]}]}
+    data = generic_table_data(block)
+    assert data[0] == ["", "FY25"]          # FY26 column pruned
+    assert data[1] == ["NII", "811.65"]
+
+
+def test_generic_table_drops_all_dash_rows():
+    block = {"columns": ["FY25", "FY26"],
+             "rows": [{"label": "Price-to-Book Ratio", "values": [None, None]},
+                      {"label": "Return on Equity", "values": ["17.9", "16.0"]}]}
+    data = generic_table_data(block, first_col="Multiple")
+    assert [r[0] for r in data] == ["Multiple", "Return on Equity"]
+
+
+def test_generic_table_all_empty_returns_none():
+    block = {"columns": ["FY25", "Q2FY26"],
+             "rows": [{"label": "Operating Cashflow", "values": [None, None]},
+                      {"label": "Investing Cashflow", "values": ["—", "n/a"]}]}
+    assert generic_table_data(block) is None
+
+
+def test_generic_table_full_table_unchanged():
+    block = {"columns": ["Q2FY25", "Q2FY26"],
+             "rows": [{"label": "NII", "values": ["200.48", "215.29"]},
+                      {"label": "PAT", "values": ["117.46", "123.59"]}]}
+    data = generic_table_data(block)
+    assert len(data) == 3 and len(data[0]) == 3

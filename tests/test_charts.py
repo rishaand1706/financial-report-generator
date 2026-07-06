@@ -4,7 +4,7 @@ import io
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
-from charts import build_all_charts, draw_panel, _clean, _is_number
+from charts import build_all_charts, build_comparison_panel, draw_panel, _clean, _is_number
 
 
 def _draw(panel):
@@ -97,3 +97,65 @@ def test_draw_panel_none_is_noop():
     draw_panel(c, None, 0, 0, 100, 100)
     draw_panel(c, {}, 0, 0, 100, 100)
     c.save()
+
+
+# ---------------------------------------------------- comparison fallback
+
+QUARTERLY = {
+    "title": "Quarterly Financials Consolidated",
+    "columns": ["Q2FY25", "Q2FY26", "YoY Growth (%)"],
+    "rows": [
+        {"label": "Net Interest Income", "values": ["200.48", "215.29", "7.4"]},
+        {"label": "Non-Interest Income", "values": ["64.96", "73.56", "13.2"]},
+        {"label": "Core Operating Profit", "values": ["160.43", "170.78", "6.5"]},
+        {"label": "Profit After Tax", "values": ["117.46", "123.59", "5.2"]},
+    ],
+}
+
+
+def test_comparison_panel_from_quarterly_table():
+    panel = build_comparison_panel(QUARTERLY)
+    assert panel["kind"] == "grouped"
+    assert panel["labels"][0] == "Net Interest Income"
+    assert panel["a"] == [200.48, 64.96, 160.43, 117.46]
+    assert panel["b"] == [215.29, 73.56, 170.78, 123.59]
+    assert panel["a_label"] == "Q2FY25" and panel["b_label"] == "Q2FY26"
+    assert "%" not in panel["a_label"]  # growth column skipped
+
+
+def test_comparison_panel_needs_two_periods_and_two_rows():
+    assert build_comparison_panel(None) is None
+    assert build_comparison_panel({"columns": ["Q2FY26"], "rows": []}) is None
+    one_row = {"columns": ["Q2FY25", "Q2FY26"],
+               "rows": [{"label": "PAT", "values": ["1", "2"]}]}
+    assert build_comparison_panel(one_row) is None
+    non_numeric = {"columns": ["Q2FY25", "Q2FY26"],
+                   "rows": [{"label": "PAT", "values": ["n/a", "—"]},
+                            {"label": "NII", "values": [None, ""]}]}
+    assert build_comparison_panel(non_numeric) is None
+
+
+def test_build_all_charts_falls_back_to_comparison():
+    # all-null model series (the typical bank extraction) → synthesised panel
+    null_charts = {"quarter_labels": ["Q1", "Q2", "Q3", "Q4"],
+                   "pat": [None, None, None, None]}
+    out = build_all_charts(null_charts, QUARTERLY)
+    assert set(out) == {"comparison"}
+    assert _draw(out["comparison"])  # renders without error
+
+
+def test_no_fallback_when_trend_charts_exist():
+    charts = {"quarter_labels": ["Q1", "Q2"], "pat": [10, 12]}
+    out = build_all_charts(charts, QUARTERLY)
+    assert "pat" in out and "comparison" not in out
+
+
+def test_balance_sheet_second_fallback_panel():
+    balance = {"columns": ["Sep 30, 2024", "Sep 30, 2025"],
+               "rows": [{"label": "Advances", "values": ["12,772.40", "14,084.56"]},
+                        {"label": "Investments", "values": ["4,790.98", "4,995.92"]}]}
+    out = build_all_charts({}, QUARTERLY, balance)
+    assert set(out) == {"comparison", "balance"}
+    assert out["balance"]["title"] == "Balance Sheet"
+    assert out["balance"]["a"] == [12772.40, 4790.98]
+    assert _draw(out["balance"])

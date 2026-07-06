@@ -207,7 +207,16 @@ def generic_table_data(block, max_rows=None, first_col="", currency=None):
         vals = r.get("values") or []
         vals = (vals + [None] * len(cols))[: len(cols)]
         out.append([v(r.get("label"))] + [v(x) for x in vals])
-    return out
+
+    # prune columns, then rows, that carry no data at all — an all-dash table
+    # (or a dash-only FY column) wastes space without saying anything
+    keep_cols = [0] + [j for j in range(1, len(header))
+                       if any(row[j] != "—" for row in out[1:])]
+    if len(keep_cols) == 1:
+        return None
+    out = [[row[j] for j in keep_cols] for row in out]
+    out = [out[0]] + [row for row in out[1:] if any(x != "—" for x in row[1:])]
+    return out if len(out) > 1 else None
 
 
 def _wordmark(c, x, y):
@@ -431,7 +440,7 @@ def draw_page2(c, d, chart_pngs):
 
     if chart_pngs:
         y -= section_title(c, "Performance Charts", M, y, body_w)
-        order = [k for k in ("revenue", "ebitda", "pat", "segment") if k in chart_pngs]
+        order = [k for k in ("revenue", "ebitda", "pat", "comparison", "balance", "segment") if k in chart_pngs]
         cw = (body_w - 18) / 2
         ch = cw * 0.62
         x_positions = [M, M + cw + 18]
@@ -574,7 +583,8 @@ def build_pdf(data: dict) -> bytes:
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
     c.setTitle(f"{(data.get('company') or {}).get('name', 'Company')} — Research Report")
-    chart_pngs = build_all_charts(data.get("charts"))
+    chart_pngs = build_all_charts(data.get("charts"), data.get("quarterly_financials"),
+                                  (data.get("financial_statements") or {}).get("balance_sheet"))
     draw_page1(c, data)
     c.showPage()
     draw_page2(c, data, chart_pngs)

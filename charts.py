@@ -29,6 +29,18 @@ def _is_number(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+def _parse_num(x) -> Optional[float]:
+    """Coerce a table cell to float: accepts numbers or strings like '1,234.5'."""
+    if _is_number(x):
+        return float(x)
+    if isinstance(x, str):
+        try:
+            return float(x.replace(",", "").strip())
+        except ValueError:
+            return None
+    return None
+
+
 def _clean(labels: Sequence, *series: Sequence) -> Optional[List[list]]:
     """Keep only positions where at least the first series has a number.
 
@@ -47,11 +59,46 @@ def _clean(labels: Sequence, *series: Sequence) -> Optional[List[list]]:
 
 # ------------------------------------------------------------------ builders
 
-def build_all_charts(charts: Optional[dict]) -> dict:
+def build_comparison_panel(block: Optional[dict], title: str = None) -> Optional[dict]:
+    """Fallback panel: period-vs-period grouped bars synthesised from a
+    two-period table block (quarterly financials, balance sheet, …).
+
+    Banks and other non-industrial companies often disclose only a YoY pair
+    (e.g. Q2FY25 vs Q2FY26), so the model's trend series come back null and no
+    bar/line chart survives. These tables, however, are reliably extracted —
+    build the chart from them in code instead of trusting the model.
+    """
+    block = block or {}
+    cols = [str(cc) for cc in (block.get("columns") or [])]
+    # compare the earliest vs the latest period column (widest YoY span)
+    period_cols = [i for i, name in enumerate(cols)
+                   if "%" not in name and "growth" not in name.lower()]
+    if len(period_cols) < 2:
+        return None
+    idx = [period_cols[0], period_cols[-1]]
+    triples = []
+    for r in block.get("rows") or []:
+        vals = r.get("values") or []
+        a = _parse_num(vals[idx[0]]) if idx[0] < len(vals) else None
+        b = _parse_num(vals[idx[1]]) if idx[1] < len(vals) else None
+        if a is not None and b is not None and (a > 0 or b > 0):
+            triples.append((str(r.get("label") or ""), a, b))
+    if len(triples) < 2:
+        return None
+    labels, a_vals, b_vals = (list(t) for t in zip(*triples[:5]))
+    return {"kind": "grouped", "labels": labels, "a": a_vals, "b": b_vals,
+            "a_label": cols[idx[0]], "b_label": cols[idx[1]],
+            "title": title or f"{cols[idx[1]]} vs {cols[idx[0]]}"}
+
+
+def build_all_charts(charts: Optional[dict], quarterly: Optional[dict] = None,
+                     balance_sheet: Optional[dict] = None) -> dict:
     """Return ``{name: panel}`` for every chart we have enough data to draw.
 
     Each panel is a small dict consumed by :func:`draw_panel`. Charts with
     insufficient data are omitted so the PDF layer can skip missing panels.
+    When no trend chart survives, a period-comparison chart is synthesised
+    from the quarterly financials table so page 2 is never chartless.
     """
     charts = charts or {}
     labels = charts.get("quarter_labels") or []
@@ -78,6 +125,14 @@ def build_all_charts(charts: Optional[dict]) -> dict:
         labs, vals = zip(*seg_pairs)
         out["segment"] = {"kind": "donut", "labels": list(labs), "values": list(vals),
                           "title": charts.get("segment_title") or "Business Mix"}
+
+    if not any(k in out for k in ("revenue", "ebitda", "pat")):
+        panel = build_comparison_panel(quarterly)
+        if panel:
+            out["comparison"] = panel
+        bs = build_comparison_panel(balance_sheet, title="Balance Sheet")
+        if bs:
+            out["balance"] = bs
     return out
 
 
@@ -91,6 +146,8 @@ def draw_panel(c, panel: dict, x: float, y: float, w: float, h: float) -> None:
         _draw_bar_line(c, panel, x, y, w, h)
     elif panel["kind"] == "donut":
         _draw_donut(c, panel, x, y, w, h)
+    elif panel["kind"] == "grouped":
+        _draw_grouped(c, panel, x, y, w, h)
 
 
 def _title(c, text: str, x: float, top_y: float) -> None:
@@ -154,6 +211,68 @@ def _draw_bar_line(c, p: dict, x: float, y: float, w: float, h: float) -> None:
         for (cx, cy), (_, val) in zip(coords, pts):
             c.circle(cx, cy, 1.4, fill=1, stroke=0)
             c.drawCentredString(cx, min(cy + 3, py1), f"{val:.1f}%")
+
+
+def _wrap_two_lines(c, text: str, font: str, size: float, max_w: float) -> List[str]:
+    """Split a metric name onto at most two lines that fit ``max_w``."""
+    if c.stringWidth(text, font, size) <= max_w:
+        return [text]
+    words = text.split()
+    line1, rest = words[0], words[1:]
+    for wd in list(rest):
+        cand = f"{line1} {wd}"
+        if c.stringWidth(cand, font, size) <= max_w:
+            line1 = cand
+            rest = rest[1:]
+        else:
+            break
+    line2 = " ".join(rest)
+    if not line2:
+        return [line1]
+    if c.stringWidth(line2, font, size) > max_w:
+        while len(line2) > 1 and c.stringWidth(line2 + "…", font, size) > max_w:
+            line2 = line2[:-1]
+        line2 += "…"
+    return [line1, line2]
+
+
+def _draw_grouped(c, p: dict, x: float, y: float, w: float, h: float) -> None:
+    labels, a, b = p["labels"], p["a"], p["b"]
+    n = len(labels)
+    top_y = y + h
+    _title(c, p["title"], x, top_y)
+
+    # legend row under the title: prior period (navy) vs latest (teal)
+    lg_y = top_y - 18
+    c.setFont("Helvetica", 5.6)
+    c.setFillColor(NAVY); c.rect(x, lg_y, 5, 5, fill=1, stroke=0)
+    c.setFillColor(GREY); c.drawString(x + 8, lg_y, p["a_label"])
+    lx = x + 8 + c.stringWidth(p["a_label"], "Helvetica", 5.6) + 12
+    c.setFillColor(TEAL); c.rect(lx, lg_y, 5, 5, fill=1, stroke=0)
+    c.setFillColor(GREY); c.drawString(lx + 8, lg_y, p["b_label"])
+
+    px0, px1 = x + 2, x + w - 2
+    py0, py1 = y + 18, lg_y - 6
+    plot_h = max(py1 - py0, 6)
+
+    c.setStrokeColor(LIGHT); c.setLineWidth(0.6)
+    c.line(px0, py0, px1, py0)
+
+    slot = (px1 - px0) / max(n, 1)
+    bw = slot * 0.26
+    max_val = max([val for val in a + b if val > 0] + [0]) or 1
+
+    for i in range(n):
+        cx = px0 + slot * (i + 0.5)
+        for val, colour, off in ((a[i], NAVY, -bw - 0.6), (b[i], TEAL, 0.6)):
+            if val > 0:
+                c.setFillColor(colour)
+                c.rect(cx + off, py0, bw, val / max_val * plot_h, fill=1, stroke=0)
+        c.setFillColor(GREY); c.setFont("Helvetica", 5.2)
+        ly = py0 - 8
+        for line in _wrap_two_lines(c, labels[i], "Helvetica", 5.2, slot - 4)[:2]:
+            c.drawCentredString(cx, ly, line)
+            ly -= 6
 
 
 def _draw_donut(c, p: dict, x: float, y: float, w: float, h: float) -> None:
