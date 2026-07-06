@@ -104,6 +104,22 @@ Rules:
 - If the document contains no broker rating/target price, you may propose a rating of null and leave
   target_price/cmp null — do NOT fabricate a price.
 - Keep all table values as short strings exactly as a research report would print them (e.g. "7,167", "1.6", "-35.0").
+- CRITICAL — quarter vs full-year: source tables often place a full-year column (e.g. "FY2025")
+  next to quarterly columns (e.g. "Q2-2025", "Q1-2026", "Q2-2026", "Q2-o-Q2 %"). Whenever a metric
+  is quoted together with a YoY/QoQ growth %, the value MUST be the LATEST QUARTER's figure — never
+  the full-year column. Example: if the P&L shows PAT of 472.27 (FY2025) and 123.59 (Q2-2026) with
+  5.2% YoY growth, write "₹123.59 bn (+5.2% YoY)", NOT "₹472.27 bn". This applies to every
+  summary_bullet and key_highlight.
+- In quarterly_financials, each quarter column cell must contain THAT quarter's value. Never place a
+  full-year/annual total in a quarterly column (a Q2FY25 cell must be the Q2 figure, not the FY total).
+- Prefer the document's own "<metric> grew by X% y-o-y to ₹Y" statements (usually on a highlights or
+  summary slide) for number-and-growth pairings — they state the correct quarter value directly.
+- Footnote marks: a number may carry a trailing superscript footnote reference that can get flattened
+  into the digits (e.g. a net interest margin printed "4.27" with a footnote may appear as "4.272").
+  Report the clean value. Margins and ratios are normally given to 2 decimal places, so treat an
+  otherwise-3-decimal ratio whose siblings are 2-decimal as a footnote artifact and drop the last digit.
+- Be consistent about standalone vs consolidated figures within summary_bullets: if the document
+  reports both, pick ONE basis (prefer consolidated) and use it across all the headline bullets.
 - For financial_statements, pick 8-14 of the most important rows per statement using the company's own
   line items. For banks use NII/provisions/deposits/advances style items; for industrials use
   revenue/EBITDA/debt style items.

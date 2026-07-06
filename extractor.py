@@ -62,7 +62,15 @@ def read_document(path: str) -> str:
     return text
 
 
+# Unicode superscript digits (¹²³⁴…) are footnote reference marks in these
+# documents, never real values. Strip them so "4.27²" doesn't reach the model
+# as "4.272". (No-op when the PDF extractor already flattened them to digits.)
+_SUPERSCRIPTS = "¹²³⁰⁴⁵⁶⁷⁸⁹"
+_SUPERSCRIPT_RE = re.compile(f"[{_SUPERSCRIPTS}]")
+
+
 def _tidy(page: str) -> str:
+    page = _SUPERSCRIPT_RE.sub("", page)
     page = re.sub(r"[ \t]+", " ", page)
     return re.sub(r"\n{2,}", "\n", page).strip()
 
