@@ -15,6 +15,7 @@ Missing values render as "—".
 """
 import datetime
 import io
+import re
 from xml.sax.saxutils import escape as _xml_escape
 
 from reportlab.lib.pagesizes import A4
@@ -48,10 +49,19 @@ P_HEAD = ParagraphStyle("head", fontName="Helvetica-Bold", fontSize=10.5, leadin
 MISSING_STRINGS = {"", "null", "none", "na", "n/a", "nan", "-"}
 
 
+# ReportLab's built-in Helvetica/Times fonts have no rupee glyph (U+20B9), so a
+# raw "₹" renders as a tofu box (■). Render it as "Rs." — matches house style.
+_RUPEE_RE = re.compile("₹\\s*")
+
+
+def _pdf_safe(s: str) -> str:
+    return _RUPEE_RE.sub("Rs. ", s)
+
+
 def v(x, dash="—"):
     if x is None or x == [] or (isinstance(x, str) and x.strip().lower() in MISSING_STRINGS):
         return dash
-    return str(x)
+    return _pdf_safe(str(x))
 
 
 def esc(x) -> str:
@@ -62,7 +72,7 @@ def esc(x) -> str:
     error and crash PDF generation. Intended markup (``<b>``, ``&nbsp;``) is
     added by the caller *around* the escaped value, so it is preserved.
     """
-    return _xml_escape("" if x is None else str(x))
+    return _xml_escape(_pdf_safe("" if x is None else str(x)))
 
 
 def _has_values(rows, key="values"):
