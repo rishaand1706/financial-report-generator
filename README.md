@@ -9,7 +9,7 @@ minute. Upload a PDF/TXT/CSV, get back a downloadable report.
   <img src="assets/report-page2.png" width="49%" alt="Report page 2 — highlights and charts"/>
 </p>
 
-> **Live demo:** _add your Vercel URL here_ · paste a free [Groq API key](https://console.groq.com/keys) in the app — nothing is stored.
+> **Live demo:** [financial-report-generator-xi.vercel.app](https://financial-report-generator-xi.vercel.app) · paste a free [Groq API key](https://console.groq.com/keys) in the app — nothing is stored.
 
 ---
 
