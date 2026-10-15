@@ -1,13 +1,14 @@
 """
 extractor.py — Reads an uploaded context document (PDF / TXT / CSV) and asks
-an LLM (via Groq) to map it onto the report schema defined in report_schema.py.
+an LLM (Gemini or Groq) to map it onto the report schema defined in report_schema.py.
 
-Groq free-tier models have small tokens-per-minute limits (12k TPM for the
-default model), so the document is condensed to fit a token budget: boilerplate
-pages (disclaimers, photo/title pages) are dropped first, then the least
-number-dense pages, keeping financial tables and commentary.
+Free tiers cap tokens per minute (8k on Groq's current models), so the document
+is condensed to fit a token budget: boilerplate pages (disclaimers, photo/title
+pages) are dropped first, then the least number-dense pages, keeping financial
+tables and commentary.
 """
 import json
+import logging
 import os
 import re
 import time
@@ -21,12 +22,36 @@ from groq import (
     AuthenticationError,
     RateLimitError,
 )
+import openai
+from openai import OpenAI
 
 from report_schema import REPORT_JSON_SPEC, EXTRACTION_SYSTEM_PROMPT
 
-MODEL = os.environ.get("REPORT_MODEL", "llama-3.3-70b-versatile")
-TPM_LIMIT = int(os.environ.get("REPORT_TPM_LIMIT", "12000"))
-COMPLETION_TOKENS = int(os.environ.get("REPORT_COMPLETION_TOKENS", "4000"))
+log = logging.getLogger(__name__)
+
+# Groq retired llama-3.3-70b-versatile, the model this app was tuned on, on
+# 2026-08-16. Its replacements allow 8k tokens a minute on the free tier, too few
+# to read a results deck in one request, so Gemini (whose free tier fits a whole
+# deck) is used whenever its key is set. Both speak the OpenAI chat API.
+# The Gemini default is Flash-Lite: on 2026-10-15 the free tier served
+# gemini-3.8-flash at ~26 tokens/s with repeated 503s (236-255 s per ICICI
+# report), while gemini-3.5-flash-lite wrote the same report in ~13 s.
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+GEMINI_REASONING_EFFORT = os.environ.get("GEMINI_REASONING_EFFORT", "low")
+PROVIDERS = {
+    "gemini": {
+        "id": "gemini", "name": "Gemini", "key_env": "GEMINI_API_KEY",
+        "model": os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+        "tpm_limit": 40000, "completion_tokens": 16000,
+    },
+    "groq": {
+        "id": "groq", "name": "Groq", "key_env": "GROQ_API_KEY",
+        "model": os.environ.get("GROQ_MODEL") or os.environ.get("REPORT_MODEL") or "openai/gpt-oss-120b",
+        "tpm_limit": 8000, "completion_tokens": 4000,
+    },
+}
+TPM_LIMIT_OVERRIDE = os.environ.get("REPORT_TPM_LIMIT")
+COMPLETION_TOKENS_OVERRIDE = os.environ.get("REPORT_COMPLETION_TOKENS")
 CHARS_PER_TOKEN = 3.2       # financial text is number-heavy; tokenizes densely
 PROMPT_OVERHEAD_TOKENS = 2800  # system prompt + JSON spec + preamble
 MAX_ATTEMPTS = int(os.environ.get("REPORT_MAX_ATTEMPTS", "4"))
@@ -153,24 +178,81 @@ def _retry_after_seconds(err: APIStatusError, attempt: int) -> float:
     return min(BACKOFF_BASE_SEC * (2 ** attempt), BACKOFF_CAP_SEC)
 
 
+def _provider_for_key(key: str, default: dict) -> dict:
+    """Trust a key's shape over the variable it came from. Google AI Studio keys
+    start with "AQ." (every key created since 2026-05-28) or, if older, "AIza";
+    Groq keys start with "gsk_". Anything else keeps ``default``."""
+    if key.startswith(("AQ.", "AIza")):
+        return PROVIDERS["gemini"]
+    if key.startswith("gsk_"):
+        return PROVIDERS["groq"]
+    return default
+
+
+def _server_keys() -> list:
+    """``[(provider, key, env_name), ...]`` for each usable server key, Gemini first."""
+    found = []
+    for provider in (PROVIDERS["gemini"], PROVIDERS["groq"]):
+        key = os.environ.get(provider["key_env"], "").strip()
+        if key and not key.startswith("paste-"):
+            found.append((_provider_for_key(key, provider), key, provider["key_env"]))
+    return sorted(found, key=lambda found_key: found_key[0] is not PROVIDERS["gemini"])
+
+
+def configured_providers() -> set:
+    """Ids of the providers the server holds a usable key for, e.g. ``{"gemini"}``."""
+    return {provider["id"] for provider, _key, _env in _server_keys()}
+
+
+def _pick_provider(api_key: str = None):
+    """Return ``(provider, key, source)`` for one request, or all ``None`` if no key.
+
+    A key typed into the app wins; otherwise the server's keys decide, Gemini
+    first. ``source`` names where the key came from, for error messages.
+    """
+    key = (api_key or "").strip()
+    if key:
+        return _provider_for_key(key, PROVIDERS["groq"]), key, "the key entered in the app"
+    found = _server_keys()
+    return found[0] if found else (None, None, None)
+
+
+def _request_options(provider: dict, completion_tokens: int) -> dict:
+    """Model and sampling arguments for ``chat.completions.create``."""
+    opts = {"model": provider["model"], "response_format": {"type": "json_object"}}
+    if provider is PROVIDERS["gemini"]:
+        # Gemini 3 cannot switch thinking off and bills it as output, so keep it
+        # low. Its guidance is to leave temperature at the default.
+        opts.update(max_tokens=completion_tokens, reasoning_effort=GEMINI_REASONING_EFFORT)
+    else:
+        opts.update(max_completion_tokens=completion_tokens, temperature=0.2)
+    return opts
+
+
 def extract_report_data(document_text: str, company_name: str, api_key: str = None) -> dict:
     """Send the (budget-fitted) document to the LLM and return the report dict.
 
-    ``api_key`` — a Groq key supplied per-request (e.g. entered in the web UI);
-    falls back to the ``GROQ_API_KEY`` environment variable when not given.
+    ``api_key`` — a Gemini or Groq key supplied per-request (e.g. entered in the
+    web UI); falls back to ``GEMINI_API_KEY``, then ``GROQ_API_KEY``.
 
     Retries transient failures (connection/timeout/5xx) with exponential
     backoff, shrinks the document and honours ``Retry-After`` on 413/429, and
     raises :class:`ExtractionError` with a readable message on give-up.
     """
-    key = (api_key or "").strip() or os.environ.get("GROQ_API_KEY")
+    provider, key, source = _pick_provider(api_key)
     if not key:
         raise ExtractionError(
-            "No Groq API key. Enter one in the app, or set GROQ_API_KEY in the environment."
+            "No API key. Enter one in the app, or set GEMINI_API_KEY or GROQ_API_KEY in the environment."
         )
 
-    client = Groq(api_key=key)
-    input_budget_tokens = TPM_LIMIT - COMPLETION_TOKENS - PROMPT_OVERHEAD_TOKENS - 400
+    name = provider["name"]
+    if provider is PROVIDERS["gemini"]:
+        client = OpenAI(api_key=key, base_url=GEMINI_BASE_URL)
+    else:
+        client = Groq(api_key=key)
+    tpm_limit = int(TPM_LIMIT_OVERRIDE or provider["tpm_limit"])
+    completion_tokens = int(COMPLETION_TOKENS_OVERRIDE or provider["completion_tokens"])
+    input_budget_tokens = tpm_limit - completion_tokens - PROMPT_OVERHEAD_TOKENS - 400
     budget_chars = max(6000, int(input_budget_tokens * CHARS_PER_TOKEN))
 
     resp = None
@@ -183,26 +265,32 @@ def extract_report_data(document_text: str, company_name: str, api_key: str = No
             f"JSON spec:\n{REPORT_JSON_SPEC}\n\n"
             f"=== SOURCE DOCUMENT START ===\n{doc}\n=== SOURCE DOCUMENT END ==="
         )
+        options = _request_options(provider, completion_tokens)
+        started = time.monotonic()
         try:
-            resp = client.chat.completions.create(
-                model=MODEL,
-                max_completion_tokens=COMPLETION_TOKENS,
-                temperature=0.2,
-                response_format={"type": "json_object"},
-                messages=[
-                    {"role": "system", "content": EXTRACTION_SYSTEM_PROMPT},
-                    {"role": "user", "content": user_prompt},
-                ],
-            )
+            try:
+                resp = client.chat.completions.create(
+                    **options,
+                    messages=[
+                        {"role": "system", "content": EXTRACTION_SYSTEM_PROMPT},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                )
+            finally:   # latency per attempt, success or not, for the deployment logs
+                log.info("%s %s attempt %d: %.1fs, %d doc chars", name, options["model"],
+                         attempt + 1, time.monotonic() - started, len(doc))
+            log.info("%s usage: %s", name, getattr(resp, "usage", None))
             break
-        except AuthenticationError as e:
-            raise ExtractionError("Groq rejected the API key (401). Check GROQ_API_KEY.") from e
-        except RateLimitError as e:                      # 429: rate/token limit
+        except (AuthenticationError, openai.AuthenticationError) as e:
+            raise ExtractionError(
+                f"{name} rejected the API key (401). Check {source}."
+            ) from e
+        except (RateLimitError, openai.RateLimitError) as e:   # 429: rate/token limit
             last_err = e
             budget_chars = int(budget_chars * 0.6)       # shrink for TPM headroom
             time.sleep(_retry_after_seconds(e, attempt))
             continue
-        except APIStatusError as e:
+        except (APIStatusError, openai.APIStatusError) as e:
             last_err = e
             if e.status_code == 413:                     # payload too large: shrink
                 budget_chars = int(budget_chars * 0.6)
@@ -211,15 +299,16 @@ def extract_report_data(document_text: str, company_name: str, api_key: str = No
             if e.status_code >= 500:                     # transient server error: back off
                 time.sleep(min(BACKOFF_BASE_SEC * (2 ** attempt), BACKOFF_CAP_SEC))
                 continue
-            raise ExtractionError(f"Groq API error {e.status_code}: {e}") from e
-        except (APIConnectionError, APITimeoutError) as e:
+            raise ExtractionError(f"{name} API error {e.status_code}: {e}") from e
+        except (APIConnectionError, APITimeoutError,
+                openai.APIConnectionError, openai.APITimeoutError) as e:
             last_err = e
             time.sleep(min(BACKOFF_BASE_SEC * (2 ** attempt), BACKOFF_CAP_SEC))
             continue
 
     if resp is None:
         raise ExtractionError(
-            f"Could not reach the Groq API after {MAX_ATTEMPTS} attempts: {last_err}"
+            f"Could not reach the {name} API after {MAX_ATTEMPTS} attempts: {last_err}"
         ) from last_err
 
     content = resp.choices[0].message.content if resp.choices else None

@@ -25,6 +25,7 @@ from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, Table, TableStyle
 
 from charts import build_all_charts, draw_panel
+from pdf_text import pdf_safe as _pdf_safe
 
 PAGE_W, PAGE_H = A4
 M = 40  # page margin
@@ -71,13 +72,7 @@ P_BODY_DARK = ParagraphStyle("bodyd", fontName=FONT, fontSize=7.9, leading=10.8,
 P_BULLET    = ParagraphStyle("bul", parent=P_BODY_DARK, leftIndent=9, bulletIndent=0, spaceAfter=3)
 
 MISSING_STRINGS = {"", "null", "none", "na", "n/a", "nan", "-"}
-_RUPEE_RE = re.compile("₹\\s*")
 _NUMERIC_RE = re.compile(r"^\(?[-+]?(Rs\.?\s*)?[\d,]+(\.\d+)?\)?%?$|^—$|^[-+]?\d")
-
-
-def _pdf_safe(s: str) -> str:
-    # Built-in / subset fonts may lack ₹ (U+20B9); render it as "Rs.".
-    return _RUPEE_RE.sub("Rs. ", s)
 
 
 def v(x, dash="—"):

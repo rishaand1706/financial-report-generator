@@ -3,7 +3,7 @@
 Endpoints
 ---------
 GET  /                 serves the bundled static UI (owner's SPA), if present
-GET  /api/health       liveness + whether the Groq key is configured
+GET  /api/health       liveness + which server LLM keys (Gemini, Groq) are configured
 POST /api/generate     multipart {company, document} -> application/pdf
 POST /generate         legacy alias of /api/generate (kept for the old UI)
 
@@ -11,7 +11,7 @@ CORS is enabled (configurable via CORS_ORIGINS) so a separately-hosted
 single-page frontend can call the API directly. Errors are always returned as
 JSON: ``{"error": "..."}`` with an appropriate status code.
 
-Run:  .venv/bin/python app.py   (needs GROQ_API_KEY in .env or the environment)
+Run:  .venv/bin/python app.py   (needs GEMINI_API_KEY or GROQ_API_KEY in .env or the environment)
 """
 from __future__ import annotations
 
@@ -24,9 +24,9 @@ from typing import Tuple
 from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, request, send_file, send_from_directory
 
-load_dotenv()  # reads .env in this directory (GROQ_API_KEY=...)
+load_dotenv()  # reads .env in this directory (GEMINI_API_KEY=..., GROQ_API_KEY=...)
 
-from extractor import ExtractionError, extract_report_data, read_document
+from extractor import ExtractionError, configured_providers, extract_report_data, read_document
 from market_data import enrich as enrich_market_data
 from pdf_template import build_pdf
 from validator import validate_and_derive
@@ -90,11 +90,6 @@ def _method_not_allowed(_e) -> Tuple[Response, int]:
 
 # ------------------------------------------------------------------- helpers
 
-def _groq_key_ok() -> bool:
-    key = os.environ.get("GROQ_API_KEY", "")
-    return bool(key) and not key.startswith("paste-")
-
-
 def _safe_filename(company: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "_", company).strip("_") or "company"
 
@@ -102,9 +97,10 @@ def _safe_filename(company: str) -> str:
 def _build_report_pdf(company: str, upload, api_key: str = None) -> bytes:
     """Read the upload, run extraction + validation + rendering, return PDF bytes.
 
-    ``api_key`` is an optional per-request Groq key; falls back to the server's
-    ``GROQ_API_KEY``. Raises ValueError for bad user input and ExtractionError
-    for LLM failures; the caller maps these to HTTP status codes.
+    ``api_key`` is an optional per-request Gemini or Groq key; falls back to the
+    server's ``GEMINI_API_KEY``, then ``GROQ_API_KEY``. Raises ValueError for bad
+    user input and ExtractionError for LLM failures; the caller maps these to
+    HTTP status codes.
     """
     ext = os.path.splitext(upload.filename)[1].lower()
     if ext not in ALLOWED_EXTS:
@@ -130,8 +126,9 @@ def _generate() -> Response:
     company = (request.form.get("company") or "").strip()
     upload = request.files.get("document")
     api_key = (request.form.get("api_key") or "").strip() or None
-    if not api_key and not _groq_key_ok():
-        return jsonify(error="No Groq API key: enter one in the form, or set GROQ_API_KEY on the server."), 400
+    if not api_key and not configured_providers():
+        return jsonify(error="No API key: enter one in the form, or set GEMINI_API_KEY "
+                             "or GROQ_API_KEY on the server."), 400
     if not company:
         return jsonify(error="Please provide a company name."), 400
     if not upload or not upload.filename:
@@ -170,7 +167,9 @@ def index():
 
 @app.route("/api/health")
 def health():
-    return jsonify(status="ok", groq_key_configured=_groq_key_ok())
+    providers = configured_providers()
+    return jsonify(status="ok", gemini_key_configured="gemini" in providers,
+                   groq_key_configured="groq" in providers)
 
 
 @app.route("/api/generate", methods=["POST", "OPTIONS"])

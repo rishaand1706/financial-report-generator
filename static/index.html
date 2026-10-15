@@ -246,9 +246,9 @@ button.go .arw{font-family:"Fraunces",serif;font-size:15px;letter-spacing:0}
       </div>
 
       <div class="field">
-        <label for="apikey">Groq API key<span class="no">03</span></label>
-        <input type="password" id="apikey" name="api_key" placeholder="gsk_…  (optional — leave blank if the server holds one)" autocomplete="off" spellcheck="false" />
-        <div class="keyhint">Used only for this one request — sent over HTTPS and never stored. Get a free key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a>.</div>
+        <label for="apikey">Your API key<span class="no">03</span></label>
+        <input type="password" id="apikey" name="api_key" placeholder="AQ.… or gsk_…  (optional — leave blank to use the server’s)" autocomplete="off" spellcheck="false" />
+        <div class="keyhint">Used only for this one request — sent over HTTPS and never stored. Free keys: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Gemini</a> or <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a>.</div>
       </div>
 
       <button type="submit" class="go" id="go">
@@ -271,7 +271,7 @@ button.go .arw{font-family:"Fraunces",serif;font-size:15px;letter-spacing:0}
   </div>
   <div class="credit">
     <span>Set in Fraunces &amp; IBM Plex</span>
-    <span>The Research Desk · Powered by Groq</span>
+    <span>The Research Desk · Powered by Gemini</span>
   </div>
 </footer>
 
@@ -319,7 +319,7 @@ fileInput.addEventListener('change',()=>{ if(fileInput.files[0]) setFile(fileInp
 drop.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f){fileInput.files=e.dataTransfer.files; setFile(f);} });
 
 // ---- staged progress (indicative) ----
-const STAGES=["Reading source document","Extracting financials · Groq","Composing outlook &amp; narrative","Typesetting the PDF"];
+const STAGES=["Reading source document","Extracting financials · Gemini","Composing outlook &amp; narrative","Typesetting the PDF"];
 let stepTimer=null;
 function renderSteps(active){
   return '<ul class="steps">'+STAGES.map((s,i)=>{

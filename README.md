@@ -9,7 +9,7 @@ minute. Upload a PDF/TXT/CSV, get back a downloadable report.
   <img src="assets/report-page2.png" width="49%" alt="Report page 2 — highlights and charts"/>
 </p>
 
-> **Live demo:** [financial-report-generator-xi.vercel.app](https://financial-report-generator-xi.vercel.app) · paste a free [Groq API key](https://console.groq.com/keys) in the app — nothing is stored.
+> **Live demo:** [financial-report-generator-xi.vercel.app](https://financial-report-generator-xi.vercel.app) · runs on the server's Gemini key; you can paste your own free [Gemini](https://aistudio.google.com/apikey) or [Groq](https://console.groq.com/keys) key instead — nothing is stored.
 
 ---
 
@@ -27,7 +27,7 @@ quality; an industrial renders revenue/EBITDA/debt — with no per-company code.
  upload (PDF/TXT/CSV)
         │
         ▼
- extractor.py ── condense to token budget ──► Groq LLM ──► report JSON (schema-locked)
+ extractor.py ── condense to token budget ──► Gemini LLM ─► report JSON (schema-locked)
         │                                                        │
  market_data.py ── live quote by ticker (Yahoo, stdlib) ────────┤
         │                                                        ▼
@@ -65,7 +65,7 @@ quality; an industrial renders revenue/EBITDA/debt — with no per-company code.
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-echo 'GROQ_API_KEY=gsk_your_key_here' > .env      # or paste a key in the web UI
+echo 'GEMINI_API_KEY=AQ.your_key_here' > .env    # or GROQ_API_KEY, or paste a key in the web UI
 
 .venv/bin/python app.py        # → http://127.0.0.1:5050
 ```
@@ -86,7 +86,7 @@ echo 'GROQ_API_KEY=gsk_your_key_here' > .env      # or paste a key in the web UI
 
 | Method & path | Body | Returns |
 |---|---|---|
-| `GET /api/health` | — | `{"status":"ok","groq_key_configured":bool}` |
+| `GET /api/health` | — | `{"status":"ok","gemini_key_configured":bool,"groq_key_configured":bool}` |
 | `POST /api/generate` | multipart `company`, `document`, optional `api_key` | `application/pdf` |
 | `POST /generate` | same | legacy alias |
 
@@ -97,12 +97,19 @@ LLM/upstream failure, `500` otherwise.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `GROQ_API_KEY` | — | server-side key (optional — users can supply one in the UI) |
-| `REPORT_MODEL` | `llama-3.3-70b-versatile` | Groq extraction model |
+| `GEMINI_API_KEY` | — | server-side Gemini key; used first when set (users can also supply a key in the UI) |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini extraction model (`gemini-3.8-flash` was ~20x slower on the free tier) |
+| `GEMINI_REASONING_EFFORT` | `low` | Gemini thinking level (`minimal`/`low`/`medium`/`high`) |
+| `GROQ_API_KEY` | — | server-side Groq key; fallback when no Gemini key is set |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq extraction model (`REPORT_MODEL` is still read as an alias) |
 | `MARKET_DATA` | `1` | set `0` to disable the live market-data fetch |
-| `REPORT_TPM_LIMIT` | `12000` | tokens/min budget the document is condensed to fit |
+| `REPORT_TPM_LIMIT` | `40000` Gemini / `8000` Groq | tokens/min budget the document is condensed to fit |
+| `REPORT_COMPLETION_TOKENS` | `16000` Gemini / `4000` Groq | output token cap per request (Gemini's includes room for thinking) |
 | `CORS_ORIGINS` | _same-origin_ | `*` or a comma-separated allowlist to enable CORS |
 | `MAX_UPLOAD_MB` | `16` | max upload size |
+
+Keys are recognised by prefix (`AQ.…` or older `AIza…` = Gemini, `gsk_…` = Groq), so a key works under
+either variable; `GEMINI_API_KEY` is just the clearer name for a Gemini key.
 
 ## Testing
 
@@ -111,18 +118,18 @@ LLM/upstream failure, `500` otherwise.
 .venv/bin/python -m pytest
 ```
 
-129 tests, fully offline — they drive validation, chart rendering and PDF assembly
-against the `examples/*.json` fixtures and mock the Groq call and market-data fetch,
+153 tests, fully offline — they drive validation, chart rendering and PDF assembly
+against the `examples/*.json` fixtures and mock the Gemini/Groq call and market-data fetch,
 so no network or API key is needed. CI runs them on Python 3.11 & 3.12 on every push.
 
 ## Deploy
 
 One Vercel Python function serves the API **and** the SPA; see
-[`DEPLOY.md`](DEPLOY.md). No server-side key required (users bring their own).
+[`DEPLOY.md`](DEPLOY.md). A server-side key is optional (users can bring their own).
 
 ## Tech
 
-Python · Flask · Groq · pypdf (input) · ReportLab (output + native vector charts) ·
+Python · Flask · Gemini / Groq · pypdf (input) · ReportLab (output + native vector charts) ·
 Yahoo Finance via stdlib · IBM Plex fonts · vanilla HTML/JS UI · pytest + GitHub Actions.
 
 ---

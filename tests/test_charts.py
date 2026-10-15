@@ -90,6 +90,30 @@ def test_draw_donut_panel_renders_pdf():
     assert pdf[:5] == b"%PDF-" and len(pdf) > 800
 
 
+def test_draw_panel_cleans_model_labels():
+    """Helvetica has no rupee sign or Unicode hyphens, so model labels are cleaned first."""
+    drawn = []
+
+    class _Recording(canvas.Canvas):
+        def drawString(self, x, y, text, *a, **k):
+            drawn.append(text)
+            return super().drawString(x, y, text, *a, **k)
+
+        def drawCentredString(self, x, y, text, *a, **k):
+            drawn.append(text)
+            return super().drawCentredString(x, y, text, *a, **k)
+
+    panel = {"kind": "grouped",
+             "labels": ["Net interest income (\N{INDIAN RUPEE SIGN} bn)", "Non\N{NON-BREAKING HYPHEN}interest income"],
+             "a": [200.5, 64.9], "b": [215.3, 73.6],
+             "a_label": "Q2\N{NON-BREAKING HYPHEN}FY25", "b_label": "Q2FY26",
+             "title": "Q2FY26 vs Q2\N{NON-BREAKING HYPHEN}FY25"}
+    draw_panel(_Recording(io.BytesIO(), pagesize=A4), panel, 60, 500, 240, 150)
+    text = " ".join(drawn)
+    assert "Rs." in text and "Q2-FY25" in text
+    assert "\N{INDIAN RUPEE SIGN}" not in text and "\N{NON-BREAKING HYPHEN}" not in text
+
+
 def test_draw_panel_none_is_noop():
     # drawing None or an empty panel must not raise
     buf = io.BytesIO()

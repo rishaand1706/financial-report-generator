@@ -66,6 +66,7 @@ def _auth_err():
 @pytest.fixture(autouse=True)
 def _fast_and_keyed(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)  # a Gemini key would take precedence
     monkeypatch.setattr(extractor.time, "sleep", lambda *_a, **_k: None)  # no real backoff
 
 

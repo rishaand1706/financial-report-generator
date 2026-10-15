@@ -39,6 +39,35 @@ regressions.
 
 ## Changelog (most recent first)
 
+- **Gemini by default, Groq as fallback; PDF text safe for any model** (2026-10-15, `main`; 159 tests, coverage 86%):
+  - Why: Groq retired `llama-3.3-70b-versatile` on 2026-08-16 (`model_not_found`). Its suggested
+    replacement `openai/gpt-oss-120b` gets 8k TPM free, so only a slice of the ICICI deck fit; a live
+    run gave no key highlights, no statements, standalone NII under a "Consolidated" header and
+    boxes for hyphens. That config was reverted the same day.
+  - `extractor.py`: `PROVIDERS` table, `_provider_for_key` (`AQ.`/`AIza` = Gemini, `gsk_` = Groq,
+    whichever variable holds the key), `_server_keys`, `configured_providers`, `_pick_provider`,
+    `_request_options` (Gemini: `max_tokens`, `reasoning_effort=low`, default temperature; Groq call
+    unchanged). Gemini runs on its OpenAI-compatible endpoint through the `openai` SDK, and the
+    retry loop catches both SDKs' exceptions. Per-attempt latency and token usage are logged.
+  - Model choice, measured on production with `examples/ICICI_Q2FY26.txt`: `gemini-3.8-flash` took
+    236 s and 255 s (repeated 503s, then ~26 tokens/s); `gemini-3.5-flash-lite` took 12.9 s with
+    clean statements, standalone labels, footnotes stripped and all 10 arithmetic checks consistent.
+  - New runtime dependency `openai==3.31.0`: the `openai` SDK mirrors the `groq` client and its
+    exception classes, so no hand-written HTTP or retry code. httpx, pydantic and anyio already come
+    with `groq`; the bundle grows by a few MB.
+  - `pdf_text.py` (new): `pdf_safe` maps the rupee sign, U+2010/2011/2012, U+2212, narrow/figure/thin
+    spaces and a few math arrows. `pdf_template.py` uses it in place of its rupee-only `_pdf_safe`;
+    `charts.py::draw_panel` cleans panel labels, since Helvetica lacks these glyphs too.
+  - `app.py`: the 400 guard and `/api/health` use `configured_providers()`; health adds
+    `gemini_key_configured`. `static/index.html`: the key field takes a Gemini or Groq key.
+  - Earlier the same day: `005c52c` removed the `vercel.json` catch-all rewrite. Vercel CLI 64 builds
+    the repo as a Flask app, where rewrites pass the destination path, so every route had 404'd.
+  - Production note: the Gemini key currently sits in the `GROQ_API_KEY` variable. Prefix detection
+    routes it to Gemini, and `/api/health` reports `gemini_key_configured: true`.
+  - Test how: `pytest` (159 pass); both fixtures re-rendered via `--from-json` are pixel-identical to
+    the pre-change renders; `curl -X POST -F document=@examples/ICICI_Q2FY26.txt -F "company=ICICI Bank"
+    <url>/api/generate` returns a 4-page PDF in ~13 s.
+
 - **Robustness hardening + more coverage** (120 tests):
   - `tests/test_robustness.py` fuzzes `validate_and_derive`+`build_pdf` with
     adversarial input; it surfaced two more crash paths, now fixed: a non-string

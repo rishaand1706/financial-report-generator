@@ -13,6 +13,8 @@ from typing import List, Optional, Sequence
 
 from reportlab.lib.colors import HexColor, white
 
+from pdf_text import pdf_safe
+
 Number = Optional[float]
 
 TEAL = HexColor("#0e7c86")
@@ -138,10 +140,16 @@ def build_all_charts(charts: Optional[dict], quarterly: Optional[dict] = None,
 
 # -------------------------------------------------------------------- drawing
 
+_PANEL_TEXT_KEYS = ("title", "bar_label", "line_label", "a_label", "b_label")
+
+
 def draw_panel(c, panel: dict, x: float, y: float, w: float, h: float) -> None:
     """Render one panel into the box with bottom-left corner (x, y) and size w×h."""
     if not panel:
         return
+    # Labels come from the model and Helvetica lacks ₹ and the Unicode hyphens.
+    panel = {**panel, "labels": [pdf_safe(str(lab)) for lab in panel.get("labels") or []],
+             **{k: pdf_safe(str(panel[k])) for k in _PANEL_TEXT_KEYS if panel.get(k) is not None}}
     if panel["kind"] == "barline":
         _draw_bar_line(c, panel, x, y, w, h)
     elif panel["kind"] == "donut":

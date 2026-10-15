@@ -120,8 +120,17 @@ def test_legacy_generate_alias(client, fake_extract):
     assert r.mimetype == "application/pdf"
 
 
+def test_health_reports_a_misnamed_gemini_key_as_gemini(client, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "AQ.Misnamed")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    body = client.get("/api/health").get_json()
+    assert body["gemini_key_configured"] is True
+    assert body["groq_key_configured"] is False
+
+
 def test_missing_key_returns_400(client, monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     r = client.post("/api/generate", data={
         "company": "X",
         "document": (io.BytesIO(b"data"), "d.txt"),
