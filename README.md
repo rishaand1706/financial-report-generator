@@ -1,8 +1,8 @@
 # Insight — AI Equity Research Report Generator
 
 Turn a company's quarterly **results deck** into a polished, broker-style **equity
-research report PDF** — tables, narrative, live market data and charts — in about a
-minute. Upload a PDF/TXT/CSV, get back a downloadable report.
+research report PDF** — tables, narrative, live market data and charts — in about
+15 seconds. Upload a PDF/TXT/CSV, get back a downloadable report.
 
 <p align="center">
   <img src="assets/report-page1.png" width="49%" alt="Report page 1 — masthead, live market data, financials"/>
