@@ -2,7 +2,7 @@
 multiples, peer comparison) and their graceful-degradation behaviour."""
 import copy
 
-import fitz  # PyMuPDF, already a runtime dep
+import fitz  # PyMuPDF: test-only, pinned in requirements-dev.txt
 
 from validator import validate_and_derive
 from pdf_template import build_pdf, generic_table_data, page4_has_content, peer_table_data
