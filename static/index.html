@@ -143,6 +143,18 @@ button.go:disabled{background:var(--ink-2);cursor:wait;color:#cfc9ba}
 button.go .lbl{position:relative;z-index:2;display:inline-flex;gap:10px;align-items:center}
 button.go .arw{font-family:"Fraunces",serif;font-size:15px;letter-spacing:0}
 
+/* one-click sample */
+button.try{width:100%;padding:13px 16px;border:1.5px solid var(--oxblood);background:transparent;cursor:pointer;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;color:var(--oxblood);
+  font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;transition:.2s ease}
+button.try:hover:not(:disabled){background:rgba(123,30,41,.07)}
+button.try:disabled{opacity:.45;cursor:wait}
+button.try .arw{font-family:"Fraunces",serif;font-size:15px;letter-spacing:0}
+.tryhint{font-size:11.5px;color:var(--ink-soft);line-height:1.5;margin-top:8px}
+.or{display:flex;align-items:center;gap:12px;margin-top:22px;font-family:"IBM Plex Mono",monospace;
+  font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-soft)}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--rule)}
+
 /* progress */
 .status{margin-top:18px;min-height:20px}
 .steps{list-style:none;font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.04em}
@@ -228,6 +240,13 @@ button.go .arw{font-family:"Fraunces",serif;font-size:15px;letter-spacing:0}
       <span class="card__no" id="ref">REF · —</span>
       <h3>New coverage</h3>
       <p class="sub">Two inputs. One PDF. Typically ready in under a minute.</p>
+
+      <button type="button" class="try" id="try">
+        <span>Try a sample: ICICI Bank, Q2 FY26</span> <span class="arw">→</span>
+      </button>
+      <p class="tryhint">No deck handy? One click runs the full pipeline on ICICI Bank's published
+        Q2 FY26 investor presentation and downloads the report.</p>
+      <div class="or">or file your own</div>
 
       <div class="field">
         <label for="company">Company under coverage</label>
@@ -335,8 +354,9 @@ function runSteps(el){
 
 // ---- submit ----
 const form=document.getElementById('form'), btn=document.getElementById('go'),
-      golbl=document.getElementById('golbl'), status=document.getElementById('status');
-form.addEventListener('submit',async e=>{
+      golbl=document.getElementById('golbl'), status=document.getElementById('status'),
+      tryBtn=document.getElementById('try');
+form.addEventListener('submit',e=>{
   e.preventDefault();
   const company=document.getElementById('company').value.trim();
   if(!company){ status.innerHTML='<div class="msg err">▹ Name the company under coverage first.</div>';
@@ -344,13 +364,22 @@ form.addEventListener('submit',async e=>{
   if(!chosen){ status.innerHTML='<div class="msg err">▹ Attach a source document to file the report.</div>'; return; }
 
   const fd=new FormData(); fd.append('company',company); fd.append('document',chosen);
+  fileReport('/generate',fd);
+});
+tryBtn.addEventListener('click',()=>{
+  document.getElementById('company').value='ICICI Bank';
+  fileReport('/api/sample/icici-bank',new FormData());
+});
+
+async function fileReport(url,fd){
   const apiKey=document.getElementById('apikey').value.trim();
   if(apiKey) fd.append('api_key',apiKey);
-  btn.disabled=true; golbl.textContent='On the press…';
+  btn.disabled=true; tryBtn.disabled=true; golbl.textContent='On the press…';
   status.innerHTML=''; runSteps(status);
+  status.scrollIntoView({block:'nearest',behavior:'smooth'});
 
   try{
-    const res=await fetch('/generate',{method:'POST',body:fd});
+    const res=await fetch(url,{method:'POST',body:fd});
     if(!res.ok){ let m='The desk could not complete this report.';
       try{ m=(await res.json()).error||m; }catch{} throw new Error(m); }
     const blob=await res.blob();
@@ -363,9 +392,9 @@ form.addEventListener('submit',async e=>{
     clearInterval(stepTimer);
     status.innerHTML=`<div class="msg err">✕ ${err.message}</div>`;
   }finally{
-    btn.disabled=false; golbl.textContent='Typeset the report';
+    btn.disabled=false; tryBtn.disabled=false; golbl.textContent='Typeset the report';
   }
-});
+}
 </script>
 </body>
 </html>

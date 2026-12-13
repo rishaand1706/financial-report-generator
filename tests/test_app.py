@@ -178,3 +178,76 @@ def test_extraction_error_maps_to_502(client, monkeypatch, fake_extract):
     }, content_type="multipart/form-data")
     assert r.status_code == 502
     assert "upstream down" in r.get_json()["error"]
+
+
+# ------------------------------------------------------------ bundled sample
+
+def test_sample_runs_pipeline_on_bundled_deck(client, monkeypatch, fake_extract):
+    seen = {}
+
+    def _spy(text, company, api_key=None):
+        seen["text"], seen["company"] = text, company
+        return fake_extract(text, company, api_key)
+
+    monkeypatch.setattr(app_module, "extract_report_data", _spy)
+    r = client.post("/api/sample/icici-bank")
+    assert r.status_code == 200
+    assert r.mimetype == "application/pdf"
+    assert r.data[:5] == b"%PDF-"
+    assert "ICICI_Bank" in r.headers.get("Content-Disposition", "")
+    assert seen["company"] == "ICICI Bank"
+    assert "Net interest income" in seen["text"]      # the real deck, not a stub
+
+
+def test_sample_passes_form_key_through(client, monkeypatch, fake_extract):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    seen = {}
+
+    def _spy(text, company, api_key=None):
+        seen["key"] = api_key
+        return fake_extract(text, company, api_key)
+
+    monkeypatch.setattr(app_module, "extract_report_data", _spy)
+    r = client.post("/api/sample/icici-bank", data={"api_key": "AQ.visitor"})
+    assert r.status_code == 200
+    assert seen["key"] == "AQ.visitor"
+
+
+def test_unknown_sample_is_404(client):
+    r = client.post("/api/sample/nope")
+    assert r.status_code == 404
+    assert "error" in r.get_json()
+
+
+def test_sample_without_any_key_is_400(client, monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    r = client.post("/api/sample/icici-bank")
+    assert r.status_code == 400
+
+
+def test_sample_extraction_error_maps_to_502(client, monkeypatch):
+    def _boom(text, company, api_key=None):
+        raise app_module.ExtractionError("upstream down")
+
+    monkeypatch.setattr(app_module, "extract_report_data", _boom)
+    r = client.post("/api/sample/icici-bank")
+    assert r.status_code == 502
+
+
+def test_samples_ship_with_the_vercel_function():
+    with open(os.path.join(ROOT, "vercel.json")) as f:
+        include = json.load(f)["functions"]["api/index.py"]["includeFiles"]
+    assert "samples" in include
+    with open(os.path.join(ROOT, ".vercelignore")) as f:
+        ignored = {line.strip().rstrip("/") for line in f if line.strip() and not line.startswith("#")}
+    assert "samples" not in ignored
+    for _company, filename in app_module.SAMPLES.values():
+        assert os.path.isfile(os.path.join(app_module.SAMPLES_DIR, filename))
+
+
+def test_index_offers_the_sample_button(client):
+    html = client.get("/").get_data(as_text=True)
+    assert 'id="try"' in html
+    assert "/api/sample/icici-bank" in html

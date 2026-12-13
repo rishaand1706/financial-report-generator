@@ -89,6 +89,7 @@ echo 'GEMINI_API_KEY=AQ.your_key_here' > .env    # or GROQ_API_KEY, or paste a k
 | `GET /api/health` | — | `{"status":"ok","gemini_key_configured":bool,"groq_key_configured":bool}` |
 | `POST /api/generate` | multipart `company`, `document`, optional `api_key` | `application/pdf` |
 | `POST /generate` | same | legacy alias |
+| `POST /api/sample/icici-bank` | optional `api_key` | `application/pdf` from the bundled ICICI Bank Q2 FY26 deck (the page's "Try a sample" button) |
 
 Errors are always JSON `{"error": "..."}` — `400` bad input, `413` too large, `502`
 LLM/upstream failure, `500` otherwise.

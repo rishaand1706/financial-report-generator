@@ -5,6 +5,7 @@ Endpoints
 GET  /                 serves the bundled static UI (owner's SPA), if present
 GET  /api/health       liveness + which server LLM keys (Gemini, Groq) are configured
 POST /api/generate     multipart {company, document} -> application/pdf
+POST /api/sample/<id>  runs the same pipeline on a bundled sample deck (optional api_key)
 POST /generate         legacy alias of /api/generate (kept for the old UI)
 
 CORS is enabled (configurable via CORS_ORIGINS) so a separately-hosted
@@ -39,6 +40,14 @@ CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "")
 # any origin, or to a comma-separated list to reflect only matching Origins (a
 # comma-joined value is invalid per the CORS spec and rejected by browsers).
 _ALLOWED_ORIGINS = {o.strip() for o in CORS_ORIGINS.split(",") if o.strip()}
+
+# Bundled sample inputs, so a visitor can see a real report without uploading
+# anything: id -> (company name, file in samples/). The files are public results
+# disclosures; vercel.json ships samples/ with the function.
+SAMPLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples")
+SAMPLES = {
+    "icici-bank": ("ICICI Bank", "ICICI_Bank_Q2FY26.txt"),
+}
 
 app = Flask(__name__, static_folder="static")
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
@@ -115,10 +124,24 @@ def _build_report_pdf(company: str, upload, api_key: str = None) -> bytes:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
 
+    return _report_from_text(text, company, api_key=api_key)
+
+
+def _report_from_text(text: str, company: str, api_key: str = None) -> bytes:
+    """Extraction + live market data + validation + rendering, return PDF bytes."""
     data = extract_report_data(text, company, api_key=api_key)
     data = enrich_market_data(data)   # best-effort live Company Data / CMP
     data = validate_and_derive(data)
     return build_pdf(data)
+
+
+def _no_key_error():
+    """400 response when neither the form nor the server supplies an LLM key, else None."""
+    api_key = (request.form.get("api_key") or "").strip() or None
+    if not api_key and not configured_providers():
+        return jsonify(error="No API key: enter one in the form, or set GEMINI_API_KEY "
+                             "or GROQ_API_KEY on the server."), 400
+    return None
 
 
 def _generate() -> Response:
@@ -126,16 +149,34 @@ def _generate() -> Response:
     company = (request.form.get("company") or "").strip()
     upload = request.files.get("document")
     api_key = (request.form.get("api_key") or "").strip() or None
-    if not api_key and not configured_providers():
-        return jsonify(error="No API key: enter one in the form, or set GEMINI_API_KEY "
-                             "or GROQ_API_KEY on the server."), 400
+    missing_key = _no_key_error()
+    if missing_key:
+        return missing_key
     if not company:
         return jsonify(error="Please provide a company name."), 400
     if not upload or not upload.filename:
         return jsonify(error="Please upload a context document (PDF, TXT, CSV or MD)."), 400
 
+    return _report_response(company, lambda: _build_report_pdf(company, upload, api_key=api_key))
+
+
+def _generate_sample(sample_id: str) -> Response:
+    """Run the full pipeline on a bundled sample deck: no upload needed."""
+    if sample_id not in SAMPLES:
+        return jsonify(error="Unknown sample."), 404
+    missing_key = _no_key_error()
+    if missing_key:
+        return missing_key
+    api_key = (request.form.get("api_key") or "").strip() or None
+    company, filename = SAMPLES[sample_id]
+    path = os.path.join(SAMPLES_DIR, filename)
+    return _report_response(company, lambda: _report_from_text(read_document(path), company, api_key=api_key))
+
+
+def _report_response(company: str, make_pdf) -> Response:
+    """Call ``make_pdf`` and map its failures to JSON errors, or return the PDF."""
     try:
-        pdf_bytes = _build_report_pdf(company, upload, api_key=api_key)
+        pdf_bytes = make_pdf()
     except ValueError as e:                      # bad input (extension, empty doc)
         return jsonify(error=str(e)), 400
     except ExtractionError as e:                  # LLM / upstream failure
@@ -177,6 +218,13 @@ def api_generate():
     if request.method == "OPTIONS":
         return ("", 204)
     return _generate()
+
+
+@app.route("/api/sample/<sample_id>", methods=["POST", "OPTIONS"])
+def api_sample(sample_id):
+    if request.method == "OPTIONS":
+        return ("", 204)
+    return _generate_sample(sample_id)
 
 
 @app.route("/generate", methods=["POST", "OPTIONS"])
