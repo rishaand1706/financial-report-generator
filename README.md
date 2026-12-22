@@ -15,38 +15,46 @@ research report PDF** — tables, narrative, live market data and charts — in 
 
 ## What it does
 
-A language model reads the source document and fills a strict report schema; the
-numbers are then **re-checked in code** (the model's arithmetic is never trusted),
-enriched with **live market data**, and typeset into a 3–4 page PDF that mirrors a
+A language model reads the source document and fills a strict report schema. Every figure
+is then **traced back to the document** and the arithmetic **redone in code**; what the
+document does not support is removed. The report is enriched with **live market data** and typeset into a 3–4 page PDF that mirrors a
 real sell-side note. It adapts to the company — a bank renders NII/deposits/asset
 quality; an industrial renders revenue/EBITDA/debt — with no per-company code.
 
 ## How it works
 
 ```
- upload (PDF/TXT/CSV)
+ upload (PDF/TXT/CSV; a PDF over 4.5 MB is read in the browser and sent as text)
         │
         ▼
- extractor.py ── condense to token budget ──► Gemini LLM ─► report JSON (schema-locked)
-        │                                                        │
- market_data.py ── live quote by ticker (Yahoo, stdlib) ────────┤
-        │                                                        ▼
-        └──────────────────────────────► validator.py ── recompute growth %, margins,
-                                                           implied return; flag mismatches
-                                                                 │
+ extractor.py + page_layout.py ── page text with its columns and chart labels intact
+        │                 │
+        │                 └── condense to token budget ──► Gemini LLM ─► report JSON
+        ▼                                                                    │
+ grounding.py ── is each figure in the document, in that unit, row and period? ◄┤
+        │                                                                    │
+ market_data.py ── live quote by ticker (Yahoo, stdlib) ─────────────────────┤
+        │                                                                    ▼
+        └─────────────────────────────► validator.py ── recompute growth %, margins,
+                                                         implied return; flag mismatches
+                                                                             │
  static/index.html ◄── app.py (Flask) ◄── pdf_template.py + charts.py ──► PDF
 ```
 
 ## Highlights
 
-- **Trust-but-verify numbers.** `validator.py` recomputes every growth %, margin and
-  implied return from the underlying figures, **fills** gaps, **corrects** small errors
-  and **flags** irreconcilable ones in a "Data Verification" section on the report
-  itself. The model's arithmetic is never taken on faith.
-- **Prompt discipline for real tables.** The extractor is hardened against the classic
-  results-deck traps — pairing a *quarterly* growth % with a *full-year* value, footnote
-  superscripts bleeding into figures (`4.27²` → `4.272`), and standalone/consolidated
-  mixing.
+- **Every figure has a source.** `grounding.py` looks up each number in the tables, charts
+  and sentences of the report. It has to be in the document, in the same or an equivalent
+  unit (₹1,705 crore is Rs. 17,050 mn, not Rs. 1,705 mn) and not under another line item or
+  period. What fails is blanked and listed in the report's "Data Verification" section.
+- **Trust-but-verify arithmetic.** `validator.py` recomputes every growth %, margin and
+  implied return from the underlying figures, **fills** gaps, **corrects** errors and
+  **flags** irreconcilable ones. A margin line on a chart always plots that margin.
+- **Reads slides the way they look.** `page_layout.py` keeps table columns apart, ties each
+  floating chart label to its axis (`FY25: 48,053   FY26: 54,236`), rejoins headers split
+  over two lines and detaches footnote marks that ran into figures (`4.27²` read as `4.272`).
+- **Decks of any usual size.** Vercel refuses uploads over 4.5 MB, so the page reads larger
+  PDFs itself with pdf.js and sends only the text.
 - **Live market data, zero dependencies.** `market_data.py` resolves a ticker from the
   company name and pulls market cap, 52-wk range, beta, dividend yield, shares and CMP
   from Yahoo Finance using **only the Python standard library** (cookie/crumb handshake
@@ -104,10 +112,10 @@ LLM/upstream failure, `500` otherwise.
 | `GROQ_API_KEY` | — | server-side Groq key; fallback when no Gemini key is set |
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq extraction model (`REPORT_MODEL` is still read as an alias) |
 | `MARKET_DATA` | `1` | set `0` to disable the live market-data fetch |
-| `REPORT_TPM_LIMIT` | `40000` Gemini / `8000` Groq | tokens/min budget the document is condensed to fit |
+| `REPORT_TPM_LIMIT` | `60000` Gemini / `8000` Groq | tokens/min budget the document is condensed to fit |
 | `REPORT_COMPLETION_TOKENS` | `16000` Gemini / `4000` Groq | output token cap per request (Gemini's includes room for thinking) |
 | `CORS_ORIGINS` | _same-origin_ | `*` or a comma-separated allowlist to enable CORS |
-| `MAX_UPLOAD_MB` | `16` | max upload size |
+| `MAX_UPLOAD_MB` | `4.5` | max upload size in decimal MB; Vercel accepts no more. Larger PDFs are read in the browser |
 
 Keys are recognised by prefix (`AQ.…` or older `AIza…` = Gemini, `gsk_…` = Groq), so a key works under
 either variable; `GEMINI_API_KEY` is just the clearer name for a Gemini key.
@@ -119,9 +127,12 @@ either variable; `GEMINI_API_KEY` is just the clearer name for a Gemini key.
 .venv/bin/python -m pytest
 ```
 
-153 tests, fully offline — they drive validation, chart rendering and PDF assembly
-against the `examples/*.json` fixtures and mock the Gemini/Groq call and market-data fetch,
-so no network or API key is needed. CI runs them on Python 3.11 & 3.12 on every push.
+515 tests, fully offline: they read small PDFs drawn for the purpose, replay a real faulty
+report, and read the finished PDFs back. The Gemini/Groq call and the market-data fetch are
+mocked, so no network or API key is needed. The tests of the page's JavaScript run in Node
+and are skipped where it is missing. CI runs everything on Python 3.11 & 3.12 on every push.
+
+To measure accuracy on real decks with a live key, see [`benchmark/`](benchmark/README.md).
 
 ## Deploy
 
@@ -130,7 +141,7 @@ One Vercel Python function serves the API **and** the SPA; see
 
 ## Tech
 
-Python · Flask · Gemini / Groq · pypdf (input) · ReportLab (output + native vector charts) ·
+Python · Flask · Gemini / Groq · pypdf and pdf.js (input) · ReportLab (output + native vector charts) ·
 Yahoo Finance via stdlib · IBM Plex fonts · vanilla HTML/JS UI · pytest + GitHub Actions.
 
 ---
