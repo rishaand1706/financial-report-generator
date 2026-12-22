@@ -1,5 +1,6 @@
 """Tests for the generate_report.py CLI (offline --from-json path only;
 the LLM extraction path needs network and is covered by mocked API tests)."""
+import json
 import os
 
 import generate_report
@@ -45,3 +46,31 @@ def test_no_args_prints_usage(monkeypatch, capsys):
     rc = generate_report.main()
     assert rc == 1
     assert "Usage" in capsys.readouterr().out
+
+
+def test_document_figures_are_checked_and_the_record_survives_a_re_render(tmp_path, monkeypatch, capsys):
+    doc = tmp_path / "deck.txt"
+    doc.write_text("Revenue of Rs. 5,361 cr", encoding="utf-8")
+    monkeypatch.setattr(generate_report, "extract_report_data", lambda text, company: {
+        "company": {"name": company}, "summary_bullets": ["Revenue was Rs. 5,361 cr.", "PAT was Rs. 999 cr."]})
+    monkeypatch.setattr("sys.argv", ["generate_report.py", "JSW Energy", str(doc), str(tmp_path / "r.pdf")])
+    assert generate_report.main() == 0
+    saved = json.loads((tmp_path / "r.json").read_text())
+    assert saved["summary_bullets"] == ["Revenue was Rs. 5,361 cr.", "PAT was [not in source]."]
+    assert (saved["validation"]["figures_checked"], saved["validation"]["figures_removed"]) == (2, 1)
+
+    monkeypatch.setattr("sys.argv", ["generate_report.py", "--from-json", str(tmp_path / "r.json"), str(tmp_path / "again.pdf")])
+    assert generate_report.main() == 0
+    again = json.loads((tmp_path / "again.json").read_text())["validation"]
+    assert again["counts"] == {"not in source": 1} and again["figures_checked"] == 2
+
+
+def test_failed_extraction_is_reported(tmp_path, monkeypatch, capsys):
+    def fail(text, company):
+        raise generate_report.ExtractionError("no key")
+    doc = tmp_path / "d.txt"
+    doc.write_text("Revenue 1")
+    monkeypatch.setattr(generate_report, "extract_report_data", fail)
+    monkeypatch.setattr("sys.argv", ["generate_report.py", "X", str(doc)])
+    assert generate_report.main() == 2
+    assert "no key" in capsys.readouterr().err

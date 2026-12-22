@@ -17,14 +17,18 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from extractor import ExtractionError, extract_report_data, read_document
+from grounding import Source
 from market_data import enrich as enrich_market_data
 from pdf_template import build_pdf
-from validator import validate_and_derive
+from validator import ground_company_data, validate_and_derive
 
 
-def _write_outputs(data: dict, out_path: str, source_json: str = None) -> None:
+def _write_outputs(data: dict, out_path: str, source_json: str = None, text: str = None) -> None:
+    source = Source(text) if text else None
+    if source:
+        data = ground_company_data(data, source)   # before Yahoo fills the blanks
     data = enrich_market_data(data)   # best-effort live Company Data / CMP
-    data = validate_and_derive(data)
+    data = validate_and_derive(data, source)
     val = data.get("validation") or {}
     print(f"Verification: {val.get('total', 0)} checks — {val.get('counts')}")
 
@@ -73,7 +77,7 @@ def main() -> int:
     except ExtractionError as e:
         print(f"Extraction failed: {e}", file=sys.stderr)
         return 2
-    _write_outputs(data, out_path)
+    _write_outputs(data, out_path, text=text)
     return 0
 
 

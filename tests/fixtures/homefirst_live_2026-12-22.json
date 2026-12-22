@@ -1,0 +1,463 @@
+{
+ "company": {
+  "name": "Home First Finance Company India Limited",
+  "sector": "Housing Finance / NBFC",
+  "rating": null,
+  "rating_rationale": null,
+  "target_price": null,
+  "cmp": null,
+  "return_pct": null,
+  "stock_type": null,
+  "bloomberg_code": null,
+  "nse_code": "HOMEFIRST",
+  "bse_code": "543259",
+  "time_frame": null,
+  "report_period": "Q2FY27 Result Update",
+  "headline": "Home First Finance Q2FY27: Strong AUM and PAT Growth",
+  "description": "Home First Finance Company India Limited is a technology-driven affordable housing finance company with a pan-India hub-and-spoke distribution network. It primarily targets first-time home buyers in the low-to-middle income segments with a strong focus on salaried and self-employed individuals.",
+  "currency_unit": "Rs. Mn"
+ },
+ "summary_bullets": [
+  "AUM increased by 27.0% year-on-year to Rs. 180,098 Mn, driven by healthy customer demand and deeper market penetration.",
+  "Profit After Tax (PAT) grew 29.1% year-on-year and 6.5% sequentially to Rs. 1,702 Mn in Q2FY27.",
+  "Net Total Income reached Rs. 3,432 Mn, up 23.9% year-on-year and 3.3% quarter-on-quarter.",
+  "Asset quality remained stable with Gross Stage 3 improving by 10 bps sequentially to 1.7%.",
+  "Cost-to-income ratio improved to 30.8% in Q2FY27 compared to 32.7% in the previous quarter."
+ ],
+ "outlook_valuation": "Home First Finance continues to demonstrate robust operating performance, characterized by strong credit growth, controlled asset quality, and expanding operating efficiencies. The affordable housing segment offers substantial long-term growth potential due to structural demand drivers, rising formalization of incomes, and urbanisation. With a diversified funding profile, a technology-enabled scalable operating platform, and a healthy liquidity buffer, the company is well-positioned to sustain its growth momentum and deliver healthy return ratios. However, in the absence of a broker consensus or explicit target price in the report, we maintain a neutral stance without an active rating or target price.",
+ "company_data": {
+  "market_cap": null,
+  "week52_high_low": null,
+  "enterprise_value": null,
+  "outstanding_shares": null,
+  "free_float_pct": null,
+  "dividend_yield_pct": null,
+  "avg_volume": null,
+  "beta": null,
+  "face_value": "2.0"
+ },
+ "shareholding": {
+  "period_labels": [
+   "Oct 2026"
+  ],
+  "rows": [
+   {
+    "category": "Promoters",
+    "values": [
+     null
+    ]
+   },
+   {
+    "category": "FIIs",
+    "values": [
+     "47.9"
+    ]
+   },
+   {
+    "category": "MFs/Institutions",
+    "values": [
+     "37.9"
+    ]
+   },
+   {
+    "category": "Public & Others",
+    "values": [
+     "14.2"
+    ]
+   }
+  ]
+ },
+ "quarterly_financials": {
+  "title": "Quarterly Financials Consolidated",
+  "columns": [
+   "Q2FY27",
+   "Q1FY27",
+   "Q2FY26",
+   "QoQ Growth (%)",
+   "YoY Growth (%)"
+  ],
+  "rows": [
+   {
+    "label": "Total Income",
+    "values": [
+     "5,670.4",
+     "5,398.4",
+     "4,790.5",
+     "5.0",
+     "18.4"
+    ]
+   },
+   {
+    "label": "Net Interest Income",
+    "values": [
+     "2,460.8",
+     "2,315.4",
+     "1,865.7",
+     "6.3",
+     "31.9"
+    ]
+   },
+   {
+    "label": "Net Total Income",
+    "values": [
+     "3,432.1",
+     "3,321.3",
+     "2,770.6",
+     "3.3",
+     "23.9"
+    ]
+   },
+   {
+    "label": "PPOP",
+    "values": [
+     "2,376.2",
+     "2,235.3",
+     "1,884.8",
+     "6.3",
+     "26.1"
+    ]
+   },
+   {
+    "label": "Profit After Tax",
+    "values": [
+     "1,701.9",
+     "1,598.5",
+     "1,318.5",
+     "6.5",
+     "29.1"
+    ]
+   },
+   {
+    "label": "Diluted EPS (Rs)",
+    "values": [
+     "16.1",
+     "15.2",
+     "12.5",
+     "5.9",
+     "28.8"
+    ]
+   }
+  ]
+ },
+ "annual_summary": {
+  "columns": [
+   "FY23A",
+   "FY24A",
+   "FY25A",
+   "FY26A"
+  ],
+  "rows": [
+   {
+    "label": "Total Income",
+    "values": [
+     "7,910.0",
+     "11,374.0",
+     "15,392.0",
+     "19,227.2"
+    ]
+   },
+   {
+    "label": "Net Interest Income",
+    "values": [
+     "3,792.0",
+     "4,710.0",
+     "5,667.9",
+     "7,838.1"
+    ]
+   },
+   {
+    "label": "Profit After Tax",
+    "values": [
+     "2,283.0",
+     "3,057.0",
+     "3,820.7",
+     "5,403.8"
+    ]
+   },
+   {
+    "label": "Diluted EPS (Rs)",
+    "values": [
+     "26.0",
+     "34.5",
+     "42.1",
+     "51.6"
+    ]
+   },
+   {
+    "label": "AUM",
+    "values": [
+     "71,980",
+     "96,978",
+     "1,27,127",
+     "1,58,777"
+    ]
+   },
+   {
+    "label": "ROE (%)",
+    "values": [
+     "13.5",
+     "15.5",
+     "16.5",
+     "15.7"
+    ]
+   }
+  ]
+ },
+ "key_highlights": [
+  "AUM grew by 27.0% YoY to Rs. 180,098 Mn as of September 2026, supported by robust customer demand and network expansion.",
+  "Quarterly disbursements reached a high of Rs. 1,705 Mn during Q2FY27.",
+  "Gross Stage 3 assets improved to 1.7% down from 1.8% in Q1FY27, demonstrating stable asset quality and prudent risk management.",
+  "The network expanded to 181 branches and 379 touchpoints across 144 districts and 13 states/UTs.",
+  "Cost to income ratio improved to 30.8% in Q2FY27 from 32.7% in Q1FY27.",
+  "Liquidity buffer stood robust at Rs. 26,661 Mn with positive ALM across all time buckets."
+ ],
+ "investment_positives": [
+  "Strong secular demand in the affordable housing segment with robust market positioning.",
+  "Scalable technology-driven operating platform featuring proprietary AI tools (ClariFi, CUE) improving underwriting and productivity.",
+  "Diversified funding profile with 33 lending partners and zero exposure to commercial papers.",
+  "Comfortable capitalization and robust return on assets (ROA) of 4.2%."
+ ],
+ "investment_risks": [
+  "Potential moderation in spreads due to competitive pressures on asset yields and borrowing costs.",
+  "Macroeconomic shocks affecting cash flows of informal income customer segments.",
+  "Regulatory changes impacting micro-credit or housing finance sectors."
+ ],
+ "valuation_multiples": {
+  "columns": [
+   "FY23A",
+   "FY24A",
+   "FY25A",
+   "FY26A"
+  ],
+  "rows": [
+   {
+    "label": "ROE (%)",
+    "values": [
+     "13.5",
+     "15.5",
+     "16.5",
+     "15.7"
+    ]
+   }
+  ]
+ },
+ "peer_comparison": {
+  "columns": [
+   "Company",
+   "M-Cap",
+   "P/E (x)",
+   "P/B (x)",
+   "ROE (%)",
+   "Div Yld (%)"
+  ],
+  "rows": []
+ },
+ "estimate_changes": {
+  "available": false,
+  "columns": [],
+  "rows": []
+ },
+ "charts": {
+  "quarter_labels": [
+   "Q2FY26",
+   "Q3FY26",
+   "Q4FY26",
+   "Q1FY27",
+   "Q2FY27"
+  ],
+  "revenue": [
+   4790.5,
+   null,
+   null,
+   5398.4,
+   5670.4
+  ],
+  "revenue_growth_pct": [
+   null,
+   null,
+   null,
+   null,
+   18.4
+  ],
+  "ebitda": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "ebitda_margin_pct": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "pat": [
+   1318.5,
+   1402,
+   1494,
+   1598.5,
+   1701.9
+  ],
+  "pat_margin_pct": [
+   3.8,
+   4.0,
+   4.1,
+   4.2,
+   4.2
+  ],
+  "segment_labels": [
+   "Housing Loan",
+   "Shop Loans",
+   "LAP"
+  ],
+  "segment_values": [
+   84,
+   1,
+   15
+  ],
+  "segment_title": "AUM by Product (%)"
+ },
+ "financial_statements": {
+  "profit_loss": {
+   "title": "Profit & Loss",
+   "columns": [
+    "FY25",
+    "FY26",
+    "Q2FY27"
+   ],
+   "rows": [
+    {
+     "label": "Total Income",
+     "values": [
+      "15,392.0",
+      "19,227.2",
+      "5,670.4"
+     ]
+    },
+    {
+     "label": "Net Interest Income",
+     "values": [
+      "5,667.9",
+      "7,838.1",
+      "2,460.8"
+     ]
+    },
+    {
+     "label": "Net Total Income",
+     "values": [
+      "8,258.3",
+      "11,331.0",
+      "3,432.1"
+     ]
+    },
+    {
+     "label": "PPOP",
+     "values": [
+      "5,303.6",
+      "7,646.3",
+      "2,376.2"
+     ]
+    },
+    {
+     "label": "Profit After Tax",
+     "values": [
+      "3,820.7",
+      "5,403.8",
+      "1,701.9"
+     ]
+    }
+   ]
+  },
+  "balance_sheet": {
+   "title": "Balance Sheet",
+   "columns": [
+    "FY25",
+    "FY26",
+    "Sep-26"
+   ],
+   "rows": [
+    {
+     "label": "Total Assets",
+     "values": [
+      "1,22,116.7",
+      "1,51,665.4",
+      "1,71,848.2"
+     ]
+    },
+    {
+     "label": "Loans",
+     "values": [
+      "1,06,487.0",
+      "1,31,326.1",
+      "1,49,190.9"
+     ]
+    },
+    {
+     "label": "Borrowings & Debt Securities",
+     "values": [
+      "95,507.0",
+      "1,05,900.5",
+      "1,22,461.1"
+     ]
+    },
+    {
+     "label": "Equity",
+     "values": [
+      "25,212.8",
+      "43,565.4",
+      "46,651.2"
+     ]
+    }
+   ]
+  },
+  "cashflow": {
+   "title": "Cashflow",
+   "columns": [],
+   "rows": []
+  },
+  "ratios": {
+   "title": "Ratios",
+   "columns": [
+    "FY25",
+    "FY26",
+    "Q2FY27"
+   ],
+   "rows": [
+    {
+     "label": "ROA (%)",
+     "values": [
+      "3.5",
+      "3.9",
+      "4.2"
+     ]
+    },
+    {
+     "label": "ROE (%)",
+     "values": [
+      "16.5",
+      "15.7",
+      "14.9"
+     ]
+    },
+    {
+     "label": "Gross Stage 3 (%)",
+     "values": [
+      "1.7",
+      "1.8",
+      "1.7"
+     ]
+    },
+    {
+     "label": "Cost to Income (%)",
+     "values": [
+      "35.8",
+      "32.5",
+      "30.8"
+     ]
+    }
+   ]
+  }
+ }
+}

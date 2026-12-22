@@ -28,9 +28,10 @@ from flask import Flask, Response, jsonify, request, send_file, send_from_direct
 load_dotenv()  # reads .env in this directory (GEMINI_API_KEY=..., GROQ_API_KEY=...)
 
 from extractor import ExtractionError, configured_providers, extract_report_data, read_document
+from grounding import Source
 from market_data import enrich as enrich_market_data
 from pdf_template import build_pdf
-from validator import validate_and_derive
+from validator import ground_company_data, validate_and_derive
 
 ALLOWED_EXTS = {".pdf", ".txt", ".csv", ".md", ".tsv"}
 # Vercel refuses request bodies over 4.5 MB (decimal) before they reach this app.
@@ -130,10 +131,14 @@ def _build_report_pdf(company: str, upload, api_key: str = None) -> bytes:
 
 
 def _report_from_text(text: str, company: str, api_key: str = None) -> bytes:
-    """Extraction + live market data + validation + rendering, return PDF bytes."""
+    """Extraction + live market data + validation + rendering, return PDF bytes.
+
+    ``text`` is kept for validation: every figure in the report has to be in it."""
+    source = Source(text)
     data = extract_report_data(text, company, api_key=api_key)
-    data = enrich_market_data(data)   # best-effort live Company Data / CMP
-    data = validate_and_derive(data)
+    data = ground_company_data(data, source)   # before Yahoo fills the blanks
+    data = enrich_market_data(data)            # best-effort live Company Data / CMP
+    data = validate_and_derive(data, source)
     return build_pdf(data)
 
 

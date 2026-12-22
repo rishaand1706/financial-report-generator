@@ -251,3 +251,36 @@ def test_index_offers_the_sample_button(client):
     html = client.get("/").get_data(as_text=True)
     assert 'id="try"' in html
     assert "/api/sample/icici-bank" in html
+
+
+# --------------------------------------------------- figures checked against the upload
+
+def test_report_figures_are_checked_against_the_uploaded_text(client, monkeypatch):
+    """The upload's text reaches the validator, and Yahoo's figures are not held to it."""
+    monkeypatch.setattr(app_module, "extract_report_data", lambda text, company, api_key=None: {
+        "company": {"name": company, "currency_unit": "Rs. cr"},
+        "company_data": {"face_value": "10", "beta": "0.9"},
+        "key_highlights": ["PAT rose to Rs. 705 cr.", "Capex was Rs. 1,000 cr."]})
+
+    def yahoo(data):
+        assert data["company_data"] == {"face_value": None, "beta": None}       # not in the upload
+        data["company_data"]["beta"] = "1.12"
+        return data
+
+    rendered = {}
+    monkeypatch.setattr(app_module, "enrich_market_data", yahoo)
+    monkeypatch.setattr(app_module, "build_pdf", lambda data: rendered.update(data) or b"%PDF-")
+    r = client.post("/api/generate", data={
+        "company": "JSW Energy", "document": (io.BytesIO("PAT of ₹705 crore".encode()), "d.txt"),
+    }, content_type="multipart/form-data")
+    assert r.status_code == 200
+    assert rendered["company_data"]["beta"] == "1.12"
+    assert rendered["key_highlights"] == ["PAT rose to Rs. 705 cr.", "Capex was [not in source]."]
+    assert {f["reported"] for f in rendered["validation"]["flagged"]} == {"10", "0.9", "Rs. 1,000 cr"}
+
+
+def test_bundled_sample_is_in_the_layout_format():
+    """samples/ holds page grids, so the button shows what uploading the PDF gives."""
+    text = app_module.read_document(os.path.join(app_module.SAMPLES_DIR, "ICICI_Bank_Q2FY26.txt"))
+    assert "(₹ billion)   FY2025   Q2-2025   H1-2025   Q1-2026   Q2-2026   H1-2026   Q2-o-Q2" in text
+    assert "Net interest income   811.65   200.48¹   396.01   216.35¹   215.29¹   431.64   7.4%" in text
