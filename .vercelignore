@@ -8,6 +8,7 @@ tests/
 pytest.ini
 requirements-dev.txt
 examples/
+benchmark/
 .coverage
 .coveragerc
 .github/

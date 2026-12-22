@@ -1,0 +1,33 @@
+{
+  "company": "JSW Energy",
+  "deck": "JSW_Energy_Q2FY26.pdf",
+  "sha256": "97a695168d09c25831a79898e3e0e63f90a8fe8a133ccfba21b1f54780b4659b",
+  "pages": 49,
+  "slide_number": "PDF page minus 1",
+  "figures": [
+    {"name": "Total revenue, Q2FY26", "metric": "revenue", "period": "Q2FY26", "value": 5361, "unit": "Rs. cr", "page": 10},
+    {"name": "Total revenue, Q2FY25", "metric": "revenue", "period": "Q2FY25", "value": 3459, "unit": "Rs. cr", "page": 10},
+    {"name": "Total revenue, H1FY26", "metric": "revenue", "period": "H1FY26", "value": 10772, "unit": "Rs. cr", "page": 10},
+    {"name": "EBITDA, Q2FY26", "metric": "ebitda", "period": "Q2FY26", "value": 3180, "unit": "Rs. cr", "page": 10},
+    {"name": "EBITDA, Q2FY25", "metric": "ebitda", "period": "Q2FY25", "value": 1907, "unit": "Rs. cr", "page": 10},
+    {"name": "EBITDA, H1FY26", "metric": "ebitda", "period": "H1FY26", "value": 6237, "unit": "Rs. cr", "page": 10},
+    {"name": "EBITDA margin, Q2FY26", "metric": "ebitda_margin", "period": "Q2FY26", "value": 59, "unit": "%", "page": 10},
+    {"name": "Depreciation, Q2FY26", "metric": "depreciation", "period": "Q2FY26", "value": 809, "unit": "Rs. cr", "page": 10},
+    {"name": "Finance cost, Q2FY26", "metric": "finance_cost", "period": "Q2FY26", "value": 1418, "unit": "Rs. cr", "page": 10},
+    {"name": "Profit before tax, Q2FY26", "metric": "pbt", "period": "Q2FY26", "value": 954, "unit": "Rs. cr", "page": 10},
+    {"name": "Profit after tax, Q2FY26", "metric": "pat", "period": "Q2FY26", "value": 705, "unit": "Rs. cr", "page": 10},
+    {"name": "Profit after tax, Q2FY25", "metric": "pat", "period": "Q2FY25", "value": 853, "unit": "Rs. cr", "page": 10},
+    {"name": "Profit after tax, H1FY26", "metric": "pat", "period": "H1FY26", "value": 1448, "unit": "Rs. cr", "page": 10},
+    {"name": "Cash PAT, Q2FY26", "metric": "cash_pat", "period": "Q2FY26", "value": 1512, "unit": "Rs. cr", "page": 10},
+    {"name": "PAT margin, Q2FY26", "metric": "pat_margin", "period": "Q2FY26", "value": 13.2, "unit": "%", "page": 10, "how": "705 / 5,361"},
+    {"name": "Diluted EPS, Q2FY26", "metric": "eps", "period": "Q2FY26", "value": 4.04, "unit": "Rs", "page": 10},
+    {"name": "Diluted EPS, Q2FY25", "metric": "eps", "period": "Q2FY25", "value": 4.89, "unit": "Rs", "page": 10},
+    {"name": "Net debt, Sep-25", "metric": "net_debt", "period": "Sep-25", "value": 61960, "unit": "Rs. cr", "page": 13},
+    {"name": "Net worth, Sep-25", "metric": "net_worth", "period": "Sep-25", "value": 29124, "unit": "Rs. cr", "page": 13},
+    {"name": "Net debt to equity, Sep-25", "metric": "nd_equity", "period": "Sep-25", "value": 2.1, "unit": "x", "page": 13},
+    {"name": "Net debt to EBITDA, Sep-25", "metric": "nd_ebitda", "period": "Sep-25", "value": 4.8, "unit": "x", "page": 13},
+    {"name": "Cost of debt, Sep-25", "metric": "cost_of_debt", "period": "Sep-25", "value": 8.79, "unit": "%", "page": 13},
+    {"name": "Total revenue, FY25", "metric": "revenue", "period": "FY25", "value": null, "unit": "Rs. cr", "page": 10, "why": "the deck compares quarters and half years; it has no full-year income statement"},
+    {"name": "EBITDA, FY25", "metric": "ebitda", "period": "FY25", "value": null, "unit": "Rs. cr", "page": 10, "why": "as above"}
+  ]
+}
