@@ -28,7 +28,7 @@ REPORT_JSON_SPEC = r"""
     "report_period": "string, e.g. 'Q2FY26 Result Update'",
     "headline": "string — one punchy report title line (<= 60 chars)",
     "description": "2-3 sentence company description",
-    "currency_unit": "string describing money unit used in tables, e.g. 'Rs. cr' or 'Rs. bn' or 'Rs. mn'"
+    "currency_unit": "string — money unit of the document's main financial tables, e.g. 'Rs. cr' or 'Rs. bn' or 'Rs. mn'. Every money figure in this JSON is in this unit"
   },
   "summary_bullets": ["4-6 strings — key result takeaways with numbers"],
   "outlook_valuation": "1 paragraph (4-6 sentences) — outlook and valuation view",
@@ -47,7 +47,7 @@ REPORT_JSON_SPEC = r"""
     "absolute": ["3 strings or nulls"], "benchmark": ["3 strings or nulls"], "relative": ["3 strings or nulls"]
   },
   "quarterly_financials": {
-    "title": "string, e.g. 'Quarterly Financials Consolidated'",
+    "title": "string, e.g. 'Quarterly Financials'. Add 'Consolidated' or 'Standalone' only if the document says which",
     "columns": ["e.g. 'Q2FY26', 'Q2FY25', 'YoY Growth (%)', 'Q1FY26', 'QoQ Growth (%)'"],
     "rows": [{"label": "metric name, e.g. Sales / EBITDA / Margin (%) / PAT / EPS", "values": ["strings, one per column"]}]
   },
@@ -77,9 +77,9 @@ REPORT_JSON_SPEC = r"""
     "revenue": ["numbers, one per quarter, null where unknown"],
     "revenue_growth_pct": ["numbers or nulls — YoY or QoQ growth %"],
     "ebitda": ["numbers or nulls"],
-    "ebitda_margin_pct": ["numbers or nulls"],
+    "ebitda_margin_pct": ["numbers or nulls — EBITDA / revenue"],
     "pat": ["numbers or nulls"],
-    "pat_margin_pct": ["numbers or nulls"],
+    "pat_margin_pct": ["numbers or nulls — PAT / revenue; never ROA, ROE or NIM"],
     "segment_labels": ["optional: 2-6 business segment/mix names for a breakdown chart"],
     "segment_values": ["numbers matching segment_labels (revenue or capacity mix)"],
     "segment_title": "string title for the segment chart, or null"
@@ -97,9 +97,25 @@ REPORT_JSON_SPEC = r"""
 EXTRACTION_SYSTEM_PROMPT = """You are a sell-side equity research analyst. You turn raw company
 documents (results presentations, filings, spreadsheets) into a structured research report.
 
+How to read the document text:
+- Columns are separated by three spaces: a table row is "label   value   value", in the order of the
+  header row above it.
+- "FY25: 48,053   FY26: 54,236" is a chart. Each value belongs to the label before it. Several values
+  after one label are several series, listed from the top of the chart down.
+
 Rules:
 - Use ONLY facts from the provided document. Never invent numbers.
 - If a field is not present and cannot be computed from the document, set it to null (or [] for lists).
+- Never fill a year or a figure from memory, even a well-known one: use null. Every figure is checked
+  against the document afterwards, and one that is not there is removed from the report.
+- UNITS: write every money figure in company.currency_unit. Documents often use crore in prose and
+  million in tables, so convert the number; never just swap the unit name. 1 crore = 10 mn = 0.01 bn;
+  1 lakh = 0.1 mn; 1 bn = 100 crore. Example: "₹1,705 crore" in a Rs. mn report is "Rs. 17,050 mn",
+  NOT "Rs. 1,705 mn".
+- ONE ROW, ONE LINE ITEM: every value in a table row must come from the same line item of the document.
+  Never complete a row with a different item (e.g. "Income from operations" for two years, then "Total
+  income" for the next two). Where the exact item is not given for a period, use null.
+- Write "consolidated" or "standalone" only where the document itself says so.
 - You MAY compute simple derived values (growth %, margins) from numbers in the document.
 - If the document contains no broker rating/target price, you may propose a rating of null and leave
   target_price/cmp null — do NOT fabricate a price.

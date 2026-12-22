@@ -2,15 +2,19 @@
 extractor.py — Reads an uploaded context document (PDF / TXT / CSV) and asks
 an LLM (Gemini or Groq) to map it onto the report schema defined in report_schema.py.
 
-Free tiers cap tokens per minute (8k on Groq's current models), so the document
-is condensed to fit a token budget: boilerplate pages (disclaimers, photo/title
-pages) are dropped first, then the least number-dense pages, keeping financial
-tables and commentary.
+PDF pages are read in pypdf's layout mode, so a figure stays on its label's line
+(see page_layout.py). Free tiers cap tokens per minute (8k on Groq's current
+models), so the document is condensed to fit a token budget: boilerplate pages
+(disclaimers, photo/title pages) are dropped first, then the least number-dense
+pages. Financial statements are the last to go.
 """
+import contextlib
+import csv
 import json
 import logging
 import os
 import re
+import threading
 import time
 
 from pypdf import PdfReader
@@ -25,6 +29,7 @@ from groq import (
 import openai
 from openai import OpenAI
 
+from page_layout import COLUMN_GAP, compact_page
 from report_schema import REPORT_JSON_SPEC, EXTRACTION_SYSTEM_PROMPT
 
 log = logging.getLogger(__name__)
@@ -42,7 +47,10 @@ PROVIDERS = {
     "gemini": {
         "id": "gemini", "name": "Gemini", "key_env": "GEMINI_API_KEY",
         "model": os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
-        "tpm_limit": 40000, "completion_tokens": 16000,
+        # Room for ~130K characters, twice a 49-page deck in layout text. Google
+        # counts input tokens only and shows each project's own limit in AI Studio;
+        # free-tier users report 250,000 a minute for Flash-Lite (October 2026).
+        "tpm_limit": 60000, "completion_tokens": 16000,
     },
     "groq": {
         "id": "groq", "name": "Groq", "key_env": "GROQ_API_KEY",
@@ -62,28 +70,108 @@ BACKOFF_CAP_SEC = 30.0
 class ExtractionError(RuntimeError):
     """Raised when the document could not be turned into a report dict."""
 
-PAGE_MARK = re.compile(r"\n?--- page \d+ ---\n?")
+PAGE_MARK = re.compile(r"\n?--- page (\d+) ---\n?")
 BOILERPLATE = ("forward-looking", "safe harbour", "safe harbor", "disclaimer",
                "cautionary statement", "thank you")
+STATEMENT_TITLE = re.compile(
+    r"balance sheet|profit\s*(?:and|&)\s*loss|income statement|cash\s*flow"
+    r"|(?:key|financial)\s*ratios|financial\s*(?:results|highlights|performance)", re.I)
+
+
+@contextlib.contextmanager
+def _pypdf_warnings():
+    """Collect what pypdf logs on this thread, instead of letting it reach stderr."""
+    messages, thread = [], threading.get_ident()
+
+    class _Collect(logging.Handler):
+        def emit(self, record):
+            if record.thread == thread:
+                messages.append(record.getMessage())
+
+    handler, logger = _Collect(), logging.getLogger("pypdf")
+    logger.addHandler(handler)
+    try:
+        yield messages
+    finally:
+        logger.removeHandler(handler)
+
+
+_SPLIT_NUMBER_RE = re.compile(r"\d[.,] +\d|\d +[.,]\d")
+
+
+def _mend_numbers(grid: str, plain: str) -> str:
+    """Close up numbers that layout mode has spread out: letter-spaced type turns
+    "$337.1" into "$ 3   3   7. 1". The plain text has them in one piece."""
+    for number in set(re.findall(r"(?<![\d.,])\d[\d,]*(?:\.\d+)?(?!\d)", plain)):
+        if len(number) > 2 and number not in grid:
+            spread = r"(?<![\d.,])" + " *".join(map(re.escape, number)) + r"(?!\d)"
+            grid = re.sub(spread, lambda m: number.rjust(len(m.group())), grid)
+    return grid
+
+
+def _page_text(page) -> str:
+    """One PDF page as a character grid, or as plain text where layout mode fails:
+    it returns nothing for some fonts and leaves out rotated text."""
+    with _pypdf_warnings() as warnings:
+        try:
+            grid = page.extract_text(extraction_mode="layout", layout_mode_space_vertically=False)
+        except Exception:       # layout mode is stricter than plain about odd PDFs
+            log.warning("layout extraction failed; using plain text", exc_info=True)
+            grid = ""
+        if not grid.strip() or any("Rotated text" in w for w in warnings):
+            return page.extract_text() or ""
+        if _SPLIT_NUMBER_RE.search(grid):
+            grid = _mend_numbers(grid, page.extract_text() or "")
+        return grid
+
+
+def _split_pages(text: str) -> list:
+    """``[(page number, page text), ...]``, or ``[]`` when there are no page markers."""
+    parts = PAGE_MARK.split(text)
+    return [(int(n), body) for n, body in zip(parts[1::2], parts[2::2])]
+
+
+def _join_pages(pages: list) -> str:
+    return "\n".join(f"--- page {n} ---\n{body}" for n, body in pages)
+
+
+def _read_table(path: str, ext: str) -> str:
+    """A CSV or TSV file as text, with its cells spaced like a table row on a PDF page."""
+    with open(path, "r", encoding="utf-8-sig", errors="replace", newline="") as f:
+        head = f.readline()
+        f.seek(0)
+        delimiter = "\t" if ext == ".tsv" else max(",;\t|", key=head.count)
+        rows = [[cell.strip() or "-" for cell in row] for row in csv.reader(f, delimiter=delimiter) if any(row)]
+    return "\n".join(COLUMN_GAP.join(row) for row in rows)
 
 
 def read_document(path: str) -> str:
-    """Return plain text from a PDF, TXT, CSV or MD file (with page markers for PDFs)."""
+    """Return text from a PDF, TXT, CSV or MD file, with page markers for PDFs.
+
+    A TXT file with page markers is a PDF the browser has already read into
+    character grids (static/index.html does this for files too big to upload),
+    so it goes through the same clean-up.
+    """
     ext = os.path.splitext(path)[1].lower()
     if ext == ".pdf":
-        reader = PdfReader(path)
-        pages = [f"\n--- page {i + 1} ---\n" + (page.extract_text() or "")
-                 for i, page in enumerate(reader.pages)]
-        text = "".join(pages)
-    elif ext in (".txt", ".csv", ".md", ".tsv"):
+        pages = [(i + 1, _page_text(page)) for i, page in enumerate(PdfReader(path).pages)]
+        text = ""
+    elif ext in (".csv", ".tsv"):
+        pages, text = [], _read_table(path, ext)
+    elif ext in (".txt", ".md"):
         with open(path, "r", encoding="utf-8", errors="replace") as f:
             text = f.read()
+        pages = _split_pages(text)
     else:
         raise ValueError(f"Unsupported file type: {ext} (use PDF, TXT, CSV or MD)")
 
+    if pages:
+        pages = [(n, compact_page(body)) for n, body in pages]
+        text = _join_pages(pages) if any(body for _, body in pages) else ""
     text = text.strip()
     if not text:
-        raise ValueError("No text could be extracted from the document.")
+        raise ValueError("No text could be extracted from the document. "
+                         "If it is a scan, it has no text layer to read.")
     return text
 
 
@@ -96,38 +184,46 @@ _SUPERSCRIPT_RE = re.compile(f"[{_SUPERSCRIPTS}]")
 
 def _tidy(page: str) -> str:
     page = _SUPERSCRIPT_RE.sub("", page)
-    page = re.sub(r"[ \t]+", " ", page)
-    return re.sub(r"\n{2,}", "\n", page).strip()
+    page = re.sub(r" *\t *| {3,}", COLUMN_GAP, page)         # keep the gap between columns
+    page = re.sub(r"(?<! )  (?! )", " ", page)
+    return re.sub(r"\n\s*\n", "\n", page).strip()
 
 
 def _digit_score(page: str) -> int:
     return sum(ch.isdigit() for ch in page)
 
 
+def _page_value(page: str) -> tuple:
+    """Sort key for what to keep: financial statements, then the densest numbers."""
+    digits = _digit_score(page)
+    return (digits >= 40 and bool(STATEMENT_TITLE.search(page[:200])), digits)
+
+
 def condense_to_budget(text: str, budget_chars: int) -> str:
-    """Drop boilerplate pages, then the least number-dense pages, until the
-    document fits the budget. Page order is preserved."""
-    pages = [p for p in PAGE_MARK.split(text) if p.strip()]
+    """Drop boilerplate pages, then the least valuable pages, until the document
+    fits the budget. Page order is preserved and dropped pages are logged."""
+    pages = [(n, body) for n, body in _split_pages(text) if body.strip()]
     if len(pages) <= 1:  # TXT/CSV without page markers: plain truncation
-        return _tidy(text)[:budget_chars]
+        return _tidy(PAGE_MARK.sub("\n", text))[:budget_chars]
 
     kept = []
-    for p in pages:
-        low = p.lower()
-        if any(k in low for k in BOILERPLATE) and _digit_score(p) / max(len(p), 1) < 0.03:
+    for n, body in pages:
+        low = body.lower()
+        if any(k in low for k in BOILERPLATE) and _digit_score(body) / max(len(body), 1) < 0.03:
             continue  # legal/decorative page with almost no numbers
-        kept.append(_tidy(p))
+        kept.append((n, _tidy(body)))
 
-    total = sum(len(p) for p in kept)
-    if total > budget_chars:
-        by_value = sorted(range(len(kept)), key=lambda i: -_digit_score(kept[i]))
+    if sum(len(body) for _, body in kept) > budget_chars:
         chosen, used = set(), 0
-        for i in by_value:
-            if used + len(kept[i]) <= budget_chars:
-                chosen.add(i)
-                used += len(kept[i])
-        kept = [kept[i] for i in sorted(chosen)]
-    return "\n\n".join(kept)
+        for n, body in sorted(kept, key=lambda page: _page_value(page[1]), reverse=True):
+            if used + len(body) <= budget_chars:
+                chosen.add(n)
+                used += len(body) + 2       # the blank line between pages
+        dropped = [n for n, _ in kept if n not in chosen]
+        log.warning("document over budget (%d chars): left out %d of %d pages: %s%s", budget_chars, len(dropped),
+                    len(kept), dropped[:40], "..." if len(dropped) > 40 else "")
+        kept = [(n, body) for n, body in kept if n in chosen]
+    return "\n\n".join(body for _, body in kept)
 
 
 _TRAILING_COMMA_RE = re.compile(r",(\s*[}\]])")
@@ -253,7 +349,7 @@ def extract_report_data(document_text: str, company_name: str, api_key: str = No
     tpm_limit = int(TPM_LIMIT_OVERRIDE or provider["tpm_limit"])
     completion_tokens = int(COMPLETION_TOKENS_OVERRIDE or provider["completion_tokens"])
     input_budget_tokens = tpm_limit - completion_tokens - PROMPT_OVERHEAD_TOKENS - 400
-    budget_chars = max(6000, int(input_budget_tokens * CHARS_PER_TOKEN))
+    budget_chars = max(2500, int(input_budget_tokens * CHARS_PER_TOKEN))     # a page or so, on Groq
 
     resp = None
     last_err = None

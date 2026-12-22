@@ -162,6 +162,21 @@ def test_gemini_reads_a_larger_slice_of_the_document(monkeypatch):
     assert sizes["gemini"] > 2 * sizes["groq"]
 
 
+def test_first_groq_request_fits_its_tokens_per_minute(monkeypatch):
+    """Measured with gpt-oss's tokenizer: 3.6 characters a token for the prompt,
+    2.2 for pages dense with numbers. A request over the limit is refused outright."""
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-server")
+    made = _patch_clients(monkeypatch)
+    page = "Revenue from operations   5,361   3,459   55%\n" * 20
+    extract_report_data("".join(f"\n--- page {i} ---\n{page}" for i in range(1, 60)), "ACME")
+    sent, limits = made["groq"].requests[0], extractor.PROVIDERS["groq"]
+    text = "".join(m["content"] for m in sent["messages"])
+    document = text.split("SOURCE DOCUMENT START ===")[1]
+    assert document.count("Revenue from operations") >= 20
+    tokens = (len(text) - len(document)) / 3.6 + len(document) / 2.2 + limits["completion_tokens"]
+    assert tokens <= limits["tpm_limit"]
+
+
 # --- Gemini errors go through the same retry rules ------------------------------
 
 def test_gemini_rate_limit_is_retried(monkeypatch):
