@@ -15,6 +15,12 @@ to the Flask app, which serves the SPA at `/` and the API at `/api/generate`,
   `/api/index` made Flask see `/api/index` for every request and 404 on all
   routes (removed in `005c52c`, 2026-10-15).
 - `.vercelignore` — trims dev/test files from the bundle.
+- **Upload limit.** Vercel answers `413 FUNCTION_PAYLOAD_TOO_LARGE`, in plain text, to any
+  request body over 4.5 MB before the app sees it. `MAX_UPLOAD_MB` defaults to that. The page
+  checks the size first and reads larger PDFs in the browser with pdf.js, loaded from
+  jsDelivr at a pinned version and checked against its hash. If you add a
+  Content-Security-Policy, allow `connect-src https://cdn.jsdelivr.net` and `script-src` and
+  `worker-src` `blob:`.
 - `requirements.txt` — Flask, groq, openai, pypdf, reportlab, python-dotenv. **No
   matplotlib/PyMuPDF**, so the function is ~25 MB and well under Vercel's limit
   with fast cold starts.

@@ -28,12 +28,15 @@ from flask import Flask, Response, jsonify, request, send_file, send_from_direct
 load_dotenv()  # reads .env in this directory (GEMINI_API_KEY=..., GROQ_API_KEY=...)
 
 from extractor import ExtractionError, configured_providers, extract_report_data, read_document
+from grounding import Source
 from market_data import enrich as enrich_market_data
 from pdf_template import build_pdf
-from validator import validate_and_derive
+from validator import ground_company_data, validate_and_derive
 
 ALLOWED_EXTS = {".pdf", ".txt", ".csv", ".md", ".tsv"}
-MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "16"))
+# Vercel refuses request bodies over 4.5 MB (decimal) before they reach this app.
+# static/index.html knows the limit too, and reads larger PDFs in the browser.
+MAX_UPLOAD_MB = float(os.environ.get("MAX_UPLOAD_MB", "4.5"))
 CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "")
 # Parsed allowlist. Default is empty → same-origin only (no CORS headers), which
 # is correct when this app serves its own SPA. Set CORS_ORIGINS to "*" to allow
@@ -50,7 +53,7 @@ SAMPLES = {
 }
 
 app = Flask(__name__, static_folder="static")
-app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = int(MAX_UPLOAD_MB * 1_000_000)
 
 
 # --------------------------------------------------------------------- CORS
@@ -84,7 +87,7 @@ def _add_cors_headers(resp: Response) -> Response:
 
 @app.errorhandler(413)
 def _too_large(_e) -> Tuple[Response, int]:
-    return jsonify(error=f"Uploaded file is too large (max {MAX_UPLOAD_MB} MB)."), 413
+    return jsonify(error=f"Uploaded file is too large (max {MAX_UPLOAD_MB:g} MB)."), 413
 
 
 @app.errorhandler(404)
@@ -128,10 +131,14 @@ def _build_report_pdf(company: str, upload, api_key: str = None) -> bytes:
 
 
 def _report_from_text(text: str, company: str, api_key: str = None) -> bytes:
-    """Extraction + live market data + validation + rendering, return PDF bytes."""
+    """Extraction + live market data + validation + rendering, return PDF bytes.
+
+    ``text`` is kept for validation: every figure in the report has to be in it."""
+    source = Source(text)
     data = extract_report_data(text, company, api_key=api_key)
-    data = enrich_market_data(data)   # best-effort live Company Data / CMP
-    data = validate_and_derive(data)
+    data = ground_company_data(data, source)   # before Yahoo fills the blanks
+    data = enrich_market_data(data)            # best-effort live Company Data / CMP
+    data = validate_and_derive(data, source)
     return build_pdf(data)
 
 

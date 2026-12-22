@@ -39,6 +39,41 @@ regressions.
 
 ## Changelog (most recent first)
 
+- **Right figures from real investor decks** (2026-12-22, `fix/real-deck-extraction`; 515 tests, coverage 94%):
+  - Why: the live site refused the 4.6 MB Home First deck, and its report on a compressed copy had a crore
+    figure labelled Mn, ROA plotted as "PAT margin", EPS for years the deck does not give, and one table row
+    made of two line items.
+  - **Uploads.** Vercel refuses request bodies over 4.5 MB (decimal). `static/index.html` reads larger PDFs
+    with pdf.js and posts a `.txt` with one character grid per page. Its first script block, `id="reader"`,
+    has no DOM code, so `tests/test_large_uploads.py` runs it in Node. pdf.js is pinned and hash-checked:
+    to upgrade, change the version and both hashes. `MAX_UPLOAD_MB` defaults to 4.5.
+  - **Page text.** `extractor._page_text` uses pypdf's layout mode, with plain text for pages where that fails.
+    `page_layout.py` (new) turns either grid into compact text: chart values attached to their axis labels,
+    split headers rejoined, footnote digits detached. `compact_page` must run once per page, since a second
+    pass closes the column gaps. Statement pages are the last to be dropped, and dropped pages are logged.
+  - **Source check.** `grounding.py` (new) looks up every figure of the report in the document, by unit, line
+    item and period, and blanks what it cannot find. `ground_company_data` runs before Yahoo fills the blanks,
+    `validate_and_derive(data, source)` after. Figures of up to three digits must match exactly and be the same
+    kind of number. Home First's deck has a growth rate of 26.1% (p41) and "a median age of 26 years" (p5): with
+    one unit of slack in the last decimal, either would vouch for the invented EPS of 26.0.
+  - **Margins.** A chart's margin line is recomputed from its own bars, or kept where the document prints that
+    very margin. Points that cannot be recomputed are dropped once the series proves to be another ratio.
+  - **PDF.** `fit_table` gives value columns the width of their longest figure and lets the label column wrap.
+    `fit_name` shrinks, then wraps, the company name before it reaches the rating.
+  - **Benchmark.** `benchmark/` has 97 page-referenced figures for four decks and a scorer. Saved reports went
+    from 45 exact and 13 wrong of 74 to 53 and 1 with the checks alone, no model call involved.
+  - Groq: its first request was always over the 8k TPM limit, because a floor of 6,000 characters overrode the
+    computed budget. It now fits. `test_first_groq_request_fits_its_tokens_per_minute` fails if the prompt
+    outgrows its allowance.
+  - `samples/ICICI_Bank_Q2FY26.txt` and `examples/ICICI_Q2FY26.txt` are now page grids, so the sample button
+    gives what uploading the PDF gives. To make one:
+    `_join_pages([(i + 1, _page_text(p)) for i, p in enumerate(PdfReader(path).pages)])`.
+  - Known limits: a dropped qualifier passes (JSW's "Adjusted net worth" printed as "Net worth"); sentences are
+    checked for the figure and its unit, not for its line item or period.
+  - **Not verified:** no LLM access here, so the effect of the new page text and prompt on the model's own
+    answers is unmeasured. `benchmark/README.md` has the commands for a live before and after. The reports in
+    `examples/` predate all this and contain wrong figures (JSW above all); regenerate them with a live key.
+
 - **Gemini by default, Groq as fallback; PDF text safe for any model** (2026-10-15, `main`; 159 tests, coverage 86%):
   - Why: Groq retired `llama-3.3-70b-versatile` on 2026-08-16 (`model_not_found`). Its suggested
     replacement `openai/gpt-oss-120b` gets 8k TPM free, so only a slice of the ICICI deck fit; a live

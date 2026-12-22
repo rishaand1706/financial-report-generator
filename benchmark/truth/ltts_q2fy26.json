@@ -1,0 +1,32 @@
+{
+  "company": "L&T Technology Services",
+  "deck": "LTTS_Q2FY26.pdf",
+  "sha256": "920731609dde73bc4edcdbf1ce4cd3696cbfe4d6937d62e944162aeae6cf5c0e",
+  "pages": 17,
+  "slide_number": "PDF page minus 3",
+  "figures": [
+    {"name": "Revenue, Q2FY26", "metric": "revenue", "period": "Q2FY26", "value": 29795, "unit": "Rs. mn", "page": 9},
+    {"name": "Revenue, Q1FY26", "metric": "revenue", "period": "Q1FY26", "value": 28660, "unit": "Rs. mn", "page": 9},
+    {"name": "Revenue, Q2FY25", "metric": "revenue", "period": "Q2FY25", "value": 25729, "unit": "Rs. mn", "page": 9},
+    {"name": "Gross profit, Q2FY26", "metric": "gross_profit", "period": "Q2FY26", "value": 8333, "unit": "Rs. mn", "page": 9},
+    {"name": "EBITDA, Q2FY26", "metric": "ebitda", "period": "Q2FY26", "value": 4908, "unit": "Rs. mn", "page": 9},
+    {"name": "EBITDA, Q2FY25", "metric": "ebitda", "period": "Q2FY25", "value": 4660, "unit": "Rs. mn", "page": 9},
+    {"name": "EBITDA margin, Q2FY26", "metric": "ebitda_margin", "period": "Q2FY26", "value": 16.5, "unit": "%", "page": 9},
+    {"name": "EBIT, Q2FY26", "metric": "ebit", "period": "Q2FY26", "value": 3982, "unit": "Rs. mn", "page": 9},
+    {"name": "EBIT, Q2FY25", "metric": "ebit", "period": "Q2FY25", "value": 3877, "unit": "Rs. mn", "page": 9},
+    {"name": "EBIT margin, Q2FY26", "metric": "ebit_margin", "period": "Q2FY26", "value": 13.4, "unit": "%", "page": 9},
+    {"name": "Net income, Q2FY26", "metric": "pat", "period": "Q2FY26", "value": 3287, "unit": "Rs. mn", "page": 9},
+    {"name": "Net income, Q1FY26", "metric": "pat", "period": "Q1FY26", "value": 3157, "unit": "Rs. mn", "page": 9},
+    {"name": "Net income, Q2FY25", "metric": "pat", "period": "Q2FY25", "value": 3196, "unit": "Rs. mn", "page": 9},
+    {"name": "Net income margin, Q2FY26", "metric": "pat_margin", "period": "Q2FY26", "value": 11.0, "unit": "%", "page": 9},
+    {"name": "EPS, Q2FY26", "metric": "eps", "period": "Q2FY26", "value": 30.97, "unit": "Rs", "page": 9, "or": {"value": 31.02, "page": 9, "basis": "basic"}},
+    {"name": "Total assets, Sep-25", "metric": "total_assets", "period": "Sep-25", "value": 97316, "unit": "Rs. mn", "page": 11},
+    {"name": "Shareholders' funds, Sep-25", "metric": "net_worth", "period": "Sep-25", "value": 61890, "unit": "Rs. mn", "page": 11},
+    {"name": "Shareholders' funds, FY25", "metric": "net_worth", "period": "FY25", "value": 60800, "unit": "Rs. mn", "page": 11},
+    {"name": "Cash and equivalents, Sep-25", "metric": "cash", "period": "Sep-25", "value": 14918, "unit": "Rs. mn", "page": 11},
+    {"name": "Operating cash flow, FY25", "metric": "cfo", "period": "FY25", "value": 14811, "unit": "Rs. mn", "page": 11},
+    {"name": "Free cash flow, FY25", "metric": "fcf", "period": "FY25", "value": 13793, "unit": "Rs. mn", "page": 11},
+    {"name": "Attrition, Q2FY26", "metric": "attrition", "period": "Q2FY26", "value": 14.8, "unit": "%", "page": 14},
+    {"name": "Headcount, Q2FY26", "metric": "headcount", "period": "Q2FY26", "value": 23678, "unit": "", "page": 14}
+  ]
+}

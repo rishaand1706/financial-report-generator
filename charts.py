@@ -105,9 +105,11 @@ def build_all_charts(charts: Optional[dict], quarterly: Optional[dict] = None,
     charts = charts or {}
     labels = charts.get("quarter_labels") or []
     out: dict = {}
+    # A bank's "revenue" bars are net interest income; grounding.py names them.
+    topline, operating = charts.get("revenue_label") or "Revenue", charts.get("ebitda_label") or "EBITDA"
     spec = [
-        ("revenue", "Revenue", charts.get("revenue"), charts.get("revenue_growth_pct"), "Revenue", "Growth (%)"),
-        ("ebitda", "EBITDA", charts.get("ebitda"), charts.get("ebitda_margin_pct"), "EBITDA", "Margin (%)"),
+        ("revenue", topline, charts.get("revenue"), charts.get("revenue_growth_pct"), topline, "Growth (%)"),
+        ("ebitda", operating, charts.get("ebitda"), charts.get("ebitda_margin_pct"), operating, "Margin (%)"),
         ("pat", "PAT", charts.get("pat"), charts.get("pat_margin_pct"), "PAT", "Margin (%)"),
     ]
     for key, title, bars, line, bl, ll in spec:
@@ -196,10 +198,11 @@ def _draw_bar_line(c, p: dict, x: float, y: float, w: float, h: float) -> None:
     max_bar = max([b for b in bars if b is not None] + [0]) or 1
 
     # bars + x labels
+    bar_h = plot_h * (0.8 if has_line else 1)       # room for the line's labels above
     for i, b in enumerate(bars):
         cx = px0 + slot * (i + 0.5)
         if b is not None and b > 0:
-            bh = b / max_bar * plot_h
+            bh = b / max_bar * bar_h
             c.setFillColor(TEAL)
             c.rect(cx - bw / 2, py0, bw, bh, fill=1, stroke=0)
         c.setFillColor(GREY); c.setFont("Helvetica", 5.6)
@@ -211,14 +214,20 @@ def _draw_bar_line(c, p: dict, x: float, y: float, w: float, h: float) -> None:
         ys = [v for _, v in pts]
         ymin, ymax = min(ys + [0]), max(ys)
         span = (ymax - ymin) or 1
-        coords = [(px0 + slot * (i + 0.5), py0 + (v - ymin) / span * plot_h) for i, v in pts]
+        coords = [(px0 + slot * (i + 0.5), py0 + (v - ymin) / span * (plot_h - 7)) for i, v in pts]
         c.setStrokeColor(ORANGE); c.setLineWidth(1.2)
-        for (x1, y1), (x2, y2) in zip(coords, coords[1:]):
-            c.line(x1, y1, x2, y2)
-        c.setFillColor(ORANGE); c.setFont("Helvetica", 5.4)
+        for (i, _), (j, _), (x1, y1), (x2, y2) in zip(pts, pts[1:], coords, coords[1:]):
+            if j == i + 1:                          # a gap in the data is a gap in the line
+                c.line(x1, y1, x2, y2)
+        c.setFont("Helvetica", 5.4)
         for (cx, cy), (_, val) in zip(coords, pts):
+            label = f"{val:.1f}%"
+            half = c.stringWidth(label, "Helvetica", 5.4) / 2 + 1
+            c.setFillColor(white)                   # orange on a teal bar is hard to read
+            c.rect(cx - half, cy + 2, 2 * half, 5.6, fill=1, stroke=0)
+            c.setFillColor(ORANGE)
             c.circle(cx, cy, 1.4, fill=1, stroke=0)
-            c.drawCentredString(cx, min(cy + 3, py1), f"{val:.1f}%")
+            c.drawCentredString(cx, cy + 3, label)
 
 
 def _wrap_two_lines(c, text: str, font: str, size: float, max_w: float) -> List[str]:
