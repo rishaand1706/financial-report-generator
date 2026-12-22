@@ -19,6 +19,7 @@ from xml.sax.saxutils import escape as _xml_escape
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.colors import HexColor, white
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.utils import simpleSplit
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
@@ -26,6 +27,7 @@ from reportlab.platypus import Paragraph, Table, TableStyle
 
 from charts import build_all_charts, draw_panel
 from pdf_text import pdf_safe as _pdf_safe
+from validator import REMOVED
 
 PAGE_W, PAGE_H = A4
 M = 40  # page margin
@@ -155,26 +157,56 @@ def section_title(c, text, x, y, width, color=ACCENT):
     return 19
 
 
-def draw_table(c, x, y_top, data, col_widths, header_bg=INK, font_size=6.8,
-               align_right_from=1, max_rows=None):
-    """Clean data table: ink header, subtle zebra, monospace numeric cells."""
-    if max_rows:
-        data = data[:max_rows]
+_CELL_PADDINGS = (5, 3.5, 2.5)   # roomiest first
+_MIN_TABLE_FONT = 5.2
+_MIN_LABEL_W = 46
+
+
+def _cell_font(r, ci, cell, align_right_from):
+    if r == 0:
+        return FONT_SEMI
+    return MONO if ci >= align_right_from and _is_numeric_cell(str(cell)) else FONT
+
+
+def fit_table(data, col_widths, font_size, align_right_from=1):
+    """``(col_widths, font_size, padding)`` at which no figure breaks across two lines.
+
+    The preferred widths stay if they work. If not, the value columns get what
+    their longest figure needs and the label column, which can wrap at its
+    spaces, takes the rest. After that the cell padding shrinks, then the type.
+    """
+    total, others = sum(col_widths), len(col_widths) - 1
+    longest = [max(pdfmetrics.stringWidth(word, _cell_font(r, ci, row[ci], align_right_from), 1)
+                   for r, row in enumerate(data) for word in str(row[ci]).split(" "))
+               for ci in range(others + 1)]
+    size = font_size
+    while True:
+        for pad in _CELL_PADDINGS:
+            need = [w * size + 2 * pad + 0.2 for w in longest]
+            need[0] = max(need[0], min(_MIN_LABEL_W, col_widths[0]))
+            widest = max(need[1:], default=0)
+            even = [total - widest * others] + [widest] * others
+            own = [total - sum(need[1:])] + need[1:]
+            for widths in (col_widths, even, own):
+                if all(have >= want for have, want in zip(widths, need)):
+                    return widths, size, pad
+        if size <= _MIN_TABLE_FONT and own[0] >= _MIN_LABEL_W / 2 or size < 2:
+            return own, size, pad        # a long label word may break; a figure may not
+        size -= 0.2
+
+
+def _build_table(c, data, col_widths, header_bg, font_size, align_right_from):
+    data = [[str(cell).replace(" (%)", "\xa0(%)") for cell in data[0]]] + data[1:]
+    col_widths, font_size, pad = fit_table(data, col_widths, font_size, align_right_from)
     rows = []
     for r, row in enumerate(data):
         cells = []
         for ci, cell in enumerate(row):
-            s = esc(cell)
-            numeric = ci >= align_right_from and _is_numeric_cell(str(cell))
-            if r == 0:
-                fn, col, align = FONT_SEMI, WHITE, (2 if ci >= align_right_from else 0)
-            else:
-                fn = MONO if numeric else FONT
-                col = INK
-                align = 2 if numeric else 0
-            cells.append(Paragraph(s, ParagraphStyle(
+            fn = _cell_font(r, ci, cell, align_right_from)
+            right = ci >= align_right_from if r == 0 else fn == MONO
+            cells.append(Paragraph(esc(cell), ParagraphStyle(
                 f"c{r}{ci}", fontName=fn, fontSize=font_size, leading=font_size + 2.4,
-                textColor=col, alignment=align)))
+                textColor=INK if r else WHITE, alignment=2 if right else 0)))
         rows.append(cells)
     t = Table(rows, colWidths=col_widths)
     t.setStyle(TableStyle([
@@ -184,10 +216,23 @@ def draw_table(c, x, y_top, data, col_widths, header_bg=INK, font_size=6.8,
         ("LINEBELOW", (0, -1), (-1, -1), 0.6, HAIR),
         ("TOPPADDING", (0, 0), (-1, -1), 2.6),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 2.6),
-        ("LEFTPADDING", (0, 0), (-1, -1), 5),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("LEFTPADDING", (0, 0), (-1, -1), pad),
+        ("RIGHTPADDING", (0, 0), (-1, -1), pad),
     ]))
-    w, h = t.wrapOn(c, sum(col_widths), 10_000)
+    return t, t.wrapOn(c, sum(col_widths), 10_000)[1]
+
+
+def draw_table(c, x, y_top, data, col_widths, header_bg=INK, font_size=6.8,
+               align_right_from=1, max_h=None):
+    """Clean data table: ink header, subtle zebra, monospace numeric cells.
+
+    ``col_widths`` are preferences; see :func:`fit_table`. With ``max_h``, rows
+    are left off the end until the table is that short.
+    """
+    t, h = _build_table(c, data, col_widths, header_bg, font_size, align_right_from)
+    while max_h is not None and h > max_h and len(data) > 2:
+        data.pop()
+        t, h = _build_table(c, data, col_widths, header_bg, font_size, align_right_from)
     t.drawOn(c, x, y_top - h)
     return h
 
@@ -285,7 +330,6 @@ def draw_page1(c, d):
     y = PAGE_H - 60
     _text(c, M, y, "RETAIL EQUITY RESEARCH", FONT_SEMI, 8, ACCENT, tracking=1.4)
     y -= 22
-    _text(c, M, y, v(co.get("name"), "Company"), FONT_BOLD, 22, INK)
 
     # rating pill (top right)
     rating = v(co.get("rating"), "NOT RATED").upper()
@@ -295,6 +339,11 @@ def draw_page1(c, d):
     c.setFillColor(rc)
     c.roundRect(PAGE_W - M - pill_w, y - 3, pill_w, 21, 3, fill=1, stroke=0)
     _text(c, PAGE_W - M - pill_w / 2, y + 3, rating, FONT_SEMI, 11, WHITE, center=True)
+
+    size, lines = fit_name(v(co.get("name"), "Company"), PAGE_W - 2 * M - pill_w - 12)
+    for i, line in enumerate(lines):
+        y -= size * 1.1 if i else 0
+        _text(c, M, y, line, FONT_BOLD, size, INK)
 
     y -= 15
     _text(c, M, y, f"Sector · {v(co.get('sector'))}", FONT, 8.4, MUTED)
@@ -306,7 +355,7 @@ def draw_page1(c, d):
     y -= 14
 
     # two columns
-    left_w, gap = 176, 16
+    left_w, gap = _rail_width(d), 16
     right_x = M + left_w + gap
     right_w = PAGE_W - M - right_x
     ly = ry = y
@@ -343,6 +392,34 @@ def draw_page1(c, d):
     footer(c, 1)
 
 
+def fit_name(name, width):
+    """``(font size, lines)`` that keep the company name clear of the rating
+    pill: shrunk first, then wrapped onto a second line."""
+    longest = max(name.split() or [name], key=len)
+    size = 22.0
+    while (size > 15 and pdfmetrics.stringWidth(name, FONT_BOLD, size) > width
+           or size > 6 and pdfmetrics.stringWidth(longest, FONT_BOLD, size) > width):
+        size -= 0.5
+    lines = simpleSplit(name, FONT_BOLD, size, width) or [name]
+    if len(lines) > 2:
+        second = lines[1]
+        while pdfmetrics.stringWidth(second + "…", FONT_BOLD, size) > width:
+            second = second[:-1]
+        lines = [lines[0], second.rstrip() + "…"]
+    return size, lines
+
+
+def _rail_width(d):
+    """The left rail, widened when the Financial Summary would need very small type."""
+    table = _annual_table(d)
+    if table:
+        for width in (176, 188, 200, 212):
+            if fit_table(table, _annual_widths(table, width), 6.2)[1] >= 5.8:
+                return width
+        return 212
+    return 176
+
+
 def _price_strip(c, co, y):
     """Target / CMP / Return tiles + ticker metadata, in a light panel."""
     h = 30
@@ -373,7 +450,6 @@ def _price_strip(c, co, y):
 
 
 def _company_data_rail(c, d, x, y, w):
-    y -= section_title(c, "Company Data", x, y, w, INK)
     cd = d.get("company_data") or {}
     fields = [("Market Cap", cd.get("market_cap")), ("52-Wk High–Low", cd.get("week52_high_low")),
               ("Enterprise Value", cd.get("enterprise_value")), ("Shares O/S", cd.get("outstanding_shares")),
@@ -384,6 +460,7 @@ def _company_data_rail(c, d, x, y, w):
     fields = [(k, v(val)) for k, val in fields if v(val) != "—"]
     if not fields:
         return y
+    y -= section_title(c, "Company Data", x, y, w, INK) + 6     # rows hang from a baseline
     for i, (k, val) in enumerate(fields):
         ry = y - i * 13.5
         if i % 2:
@@ -410,13 +487,20 @@ def _optional_left_blocks(c, d, x, y, w):
         cw = [70] + [(w - 70) / max(1, len(periods))] * len(periods)
         y -= draw_table(c, x, y, data, cw) + 12
 
-    ann = generic_table_data(d.get("annual_summary"), max_rows=14, first_col="Y.E March")
+    ann = _annual_table(d)
     if ann:
         y -= section_title(c, "Financial Summary", x, y, w, INK)
-        ncols = len(ann[0]) - 1
-        cw = [58] + [(w - 58) / max(1, ncols)] * ncols
-        y -= draw_table(c, x, y, ann, cw, font_size=6.2) + 8
+        y -= draw_table(c, x, y, ann, _annual_widths(ann, w), font_size=6.2) + 8
     return y
+
+
+def _annual_table(d):
+    return generic_table_data(d.get("annual_summary"), max_rows=14, first_col="Y.E March")
+
+
+def _annual_widths(table, w):
+    ncols = len(table[0]) - 1
+    return [58] + [(w - 58) / max(1, ncols)] * ncols
 
 
 # ------------------------------------------------------------------- page 2
@@ -463,6 +547,28 @@ def draw_page2(c, d, chart_pngs):
 
 # ------------------------------------------------------------------- page 3
 
+_SEVERITY = REMOVED + ("mismatch", "corrected", "dropped", "skipped")
+_BELOW_VERIFICATION = 180      # rating criteria, disclaimer and footer
+
+
+def _verification_summary(val):
+    cnt = val.get("counts") or {}
+    text = ""
+    if val.get("figures_checked"):
+        removed = val.get("figures_removed") or 0
+        text = f"{val['figures_checked']:,} figures in this report were looked up in the source document. " + (
+            f"{removed} {'was' if removed == 1 else 'were'} not there, or belonged to another line item or period, and "
+            f"{'has' if removed == 1 else 'have'} been removed. " if removed else "All of them are there. ")
+    outcomes = [f"{cnt[status]} {wording}" for status, wording in (
+        ("ok", "consistent"), ("filled", "filled from raw data"), ("corrected", "corrected"),
+        ("mismatch", "flagged"), ("dropped", "dropped"), ("skipped", "skipped")) if cnt.get(status)]
+    if outcomes:
+        recomputed = val["total"] - sum(cnt.get(status, 0) for status in REMOVED)
+        text += (f"{recomputed} growth rates, margins and returns were recomputed in code from the underlying "
+                 f"values: {', '.join(outcomes)}. The model's arithmetic is not trusted.")
+    return text.strip()
+
+
 def draw_page3(c, d):
     co = d.get("company") or {}
     masthead(c, d)
@@ -495,19 +601,18 @@ def draw_page3(c, d):
     val = d.get("validation") or {}
     if val.get("total"):
         y -= section_title(c, "Data Verification", M, y, body_w)
-        cnt = val.get("counts") or {}
-        summary = (f"{val['total']} arithmetic checks run against the extracted figures — "
-                   f"{cnt.get('ok', 0)} consistent, {cnt.get('filled', 0)} filled from raw data, "
-                   f"{cnt.get('corrected', 0)} corrected, {cnt.get('mismatch', 0)} flagged, "
-                   f"{cnt.get('skipped', 0)} skipped. Growth rates, margins and implied returns are "
-                   f"recomputed in code from the underlying values; the model's arithmetic is not trusted.")
-        y -= draw_para(c, summary, M, y, body_w, P_BODY) + 6
-        flagged = [it for it in (val.get("flagged") or []) if it["status"] != "filled"][:6]
+        y -= draw_para(c, esc(_verification_summary(val)), M, y, body_w, P_BODY) + 6
+        flagged = sorted((it for it in (val.get("flagged") or []) if it["status"] != "filled"),
+                         key=lambda it: _SEVERITY.index(it["status"]) if it["status"] in _SEVERITY else 0)
         if flagged:
-            rows = [["Check", "Reported", "Recomputed", "Status"]]
-            for it in flagged:
-                rows.append([it["check"], it["reported"], it["computed"], it["status"].upper()])
-            y -= draw_table(c, M, y, rows, [body_w * 0.46, body_w * 0.18, body_w * 0.18, body_w * 0.18]) + 8
+            rows = [["Check", "Reported", "Recomputed / source", "Status"]]
+            rows += [[it["check"], it["reported"], it["computed"], it["status"].upper()] for it in flagged]
+            y -= draw_table(c, M, y, rows, [body_w * 0.44, body_w * 0.13, body_w * 0.28, body_w * 0.15],
+                            align_right_from=99, max_h=max(y - _BELOW_VERIFICATION, 50)) + 8
+            left_out = len(flagged) - (len(rows) - 1)
+            if left_out:
+                _text(c, M, y - 2, f"+ {left_out} more not listed here", FONT, 6.4, MUTED)
+                y -= 10
         else:
             y -= 4
 
