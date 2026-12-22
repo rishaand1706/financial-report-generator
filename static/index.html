@@ -126,6 +126,8 @@ input[type=text]:focus,input[type=password]:focus{outline:0;border-bottom-color:
 .drop.filled{border-style:solid;border-color:var(--green);background:rgba(47,107,79,.07);text-align:left;
   display:flex;align-items:center;gap:13px}
 .drop.filled .ic{font-size:19px;color:var(--green)}
+.drop.refused{border-color:var(--red);background:rgba(156,51,39,.06)}
+.drop.refused .ic{color:var(--red)}
 .chip__meta{flex:1;min-width:0}
 .chip__name{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--ink);overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap;font-weight:500}
@@ -294,6 +296,132 @@ button.try .arw{font-family:"Fraunces",serif;font-size:15px;letter-spacing:0}
   </div>
 </footer>
 
+<script id="reader">
+// ---- reading large PDFs in the browser ----
+// The host refuses request bodies over 4.5 MB before the app sees them, and most results decks are
+// bigger. So a larger PDF is read here with pdf.js and only its text is sent: every page as a
+// character grid, each word at the column where it sat on the slide. For smaller PDFs the server
+// builds the same grid with pypdf, and page_layout.py takes both from there.
+const MAX_BODY=4.5e6, FORM_OVERHEAD=1e4;        // MAX_UPLOAD_MB in app.py
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/';
+const PDFJS_FILES=[['pdf.min.mjs','sha256-UirSyDvIoAEOfwzGDQiSt3yNK/LJcC3BIogxHZQnD0I='],
+  ['pdf.worker.min.mjs','sha256-tMg1Pe0NiNLiAJV0op604MP/fpQuzfUe9fcVZqlmfzE=']];
+const isPdf=f=>/\.pdf$/i.test(f.name), fitsUpload=f=>f.size<=MAX_BODY-FORM_OVERHEAD;
+const fmtSize=b=>b<1e3?b+' B':b<1e6?(b/1e3).toFixed(1)+' KB':(b/1e6).toFixed(1)+' MB';
+
+const INSTEAD='Upload the deck as a PDF (large PDFs are read in your browser), or a smaller file.';
+
+// Why a file cannot be sent, or '' when it can.
+function sizeProblem(f){
+  return isPdf(f)||fitsUpload(f)?'':`This file is ${fmtSize(f.size)} and the limit is 4.5 MB. ${INSTEAD}`;
+}
+
+// For replies that carry no message of ours: the host's own errors are plain text or HTML.
+function failureMessage(status){
+  if(status===413) return `The server refused the file: it is over the 4.5 MB limit. ${INSTEAD}`;
+  if(status===504||status===408) return 'The report took too long and was stopped. Try again; if it happens twice, upload a shorter document.';
+  if(status===502||status===503) return `The server is not responding (error ${status}). Try again in a minute.`;
+  return `The desk could not complete this report (error ${status}).`;
+}
+
+let pdfjs=null;
+async function loadPdfjs(){
+  // Fetched with a hash check rather than imported from the CDN directly: this page also takes an API key.
+  const [main,worker]=await Promise.all(PDFJS_FILES.map(async([file,integrity])=>{
+    const res=await fetch(PDFJS+file,{integrity});
+    if(!res.ok) throw new Error(`${file}: ${res.status}`);
+    return URL.createObjectURL(new Blob([await res.text()],{type:'text/javascript'}));
+  }));
+  const lib=await import(main);
+  lib.GlobalWorkerOptions.workerSrc=worker;
+  return lib;
+}
+
+// A PDF as a .txt file with the page markers extractor.py expects.
+async function readPdf(file,onPage){
+  const lib=await (pdfjs??=loadPdfjs()).catch(()=>{ pdfjs=null;
+    throw new Error('The PDF reader could not be loaded. Check your connection and try again, or upload a PDF under 4.5 MB.'); });
+  const task=lib.getDocument({data:await file.arrayBuffer()}), pages=[];
+  try{
+    const doc=await task.promise;
+    for(let n=1;n<=doc.numPages;n++){
+      onPage(n,doc.numPages);
+      const page=await doc.getPage(n), {items}=await page.getTextContent();
+      pages.push(pageText(items,page.getViewport({scale:1}).transform));
+      page.cleanup();
+    }
+  }catch(err){
+    throw new Error(err.name==='PasswordException'
+      ?'This PDF is password-protected. Save a copy without the password and upload that.'
+      :'This PDF could not be read. It may be damaged: open it, save it again as a PDF and retry.');
+  }finally{ task.destroy(); }
+  if(!pages.some(p=>p.trim()))
+    throw new Error('This PDF is a scan: it has no text to read. Upload the version from the company or stock exchange website.');
+  const text=new File(pages.map((p,i)=>`--- page ${i+1} ---\n${p}\n`),file.name.replace(/\.pdf$/i,'.txt'),{type:'text/plain'});
+  if(!fitsUpload(text))
+    throw new Error(`This PDF is too long (${pages.length} pages). Upload the results presentation, or only the pages with results.`);
+  return text;
+}
+
+// One page of pdf.js text items -> {text,x,y,w,h}, in the page's upright coordinates (y grows downwards).
+function placeItems(items,view){
+  return items.filter(it=>it.str!==undefined).map(it=>{
+    const [a,b,,,e,f]=it.transform;
+    const dx=a*view[0]+b*view[2], dy=a*view[1]+b*view[3];
+    return {text:it.str, eol:it.hasEOL, x:e*view[0]+f*view[2]+view[4], y:e*view[1]+f*view[3]+view[5],
+      w:it.width, h:it.height||Math.hypot(dx,dy), rotated:Math.abs(dy)>.05*Math.hypot(dx,dy)||dx<0};
+  });
+}
+
+// pdf.js can return a row of axis labels as one item, "Mar'22 Mar'23 Mar'24". Each part has to sit
+// under its own bar, so share the item's width out between them.
+const NUMBERS=/^(?:(?:[^\s\d]*\d\S*|FY|₹|Rs\.?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*)(?: |$))+$/i;
+function splitNumbers(t){
+  if(!NUMBERS.test(t.text)) return [t];
+  let at=0;
+  return t.text.replace(/([\d.,'’]\d[%x)]?) /g,'$1\n').split('\n').map(text=>{
+    const part={...t,text,x:t.x+t.w*at/t.text.length,w:t.w*text.length/t.text.length};
+    at+=text.length+1; return part;
+  });
+}
+
+function pageText(items,view){
+  const placed=placeItems(items,view), words=placed.filter(t=>t.text.trim());
+  // Rotated text has no place on the grid: use reading order, as the server does.
+  if(words.some(t=>t.rotated)) return placed.map(t=>t.text+(t.eol?'\n':'')).join('');
+  return grid(words.flatMap(splitNumbers));
+}
+
+const apart=(p,q)=>q.every(t=>p.every(o=>t.x>=o.x+o.w-1||o.x>=t.x+t.w-1));
+
+function grid(words){
+  if(!words.length) return '';
+  const chars=words.reduce((n,t)=>n+t.text.length,0), width=words.reduce((n,t)=>n+t.w,0);
+  const column=width/(chars*1.25)||1;          // a little finer than the average letter
+
+  // Lines the way pypdf builds them: words on one baseline, then the next baseline too when it is
+  // closer than the text is tall and nothing overlaps (a superscript, a bigger font).
+  const rows=[], lines=[];
+  for(const t of [...words].sort((p,q)=>Math.trunc(p.y)-Math.trunc(q.y)||p.x-q.x)){
+    const y=Math.trunc(t.y), row=rows[rows.length-1];
+    if(row?.y===y) row.words.push(t); else rows.push({y,words:[t]});
+  }
+  for(const row of rows){
+    const line=lines[lines.length-1];
+    if(line && row.y-line.y<Math.min(line.words[0].h,row.words[0].h) && apart(line.words,row.words))
+      line.words=[...line.words,...row.words].sort((p,q)=>p.x-q.x);
+    else lines.push(row);
+  }
+  return lines.map(({words})=>{
+    let out='', end=-Infinity;
+    for(const t of words){
+      if(t.x-end>1) out+=' '.repeat(Math.max(out?1:0,Math.floor(t.x/column)-out.length));
+      out+=t.text; end=t.x+t.w;
+    }
+    return out.trimEnd();
+  }).join('\n');
+}
+</script>
 <script>
 // ---- edition + reference stamps ----
 const now = new Date();
@@ -313,20 +441,22 @@ document.getElementById('tick').innerHTML = (feed.map(cell).join('')).repeat(2);
 
 // ---- file handling ----
 const drop=document.getElementById('drop'), fileInput=document.getElementById('file');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
 let chosen=null;
-const fmtSize=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB';
 function setFile(f){
   chosen=f;
-  drop.classList.add('filled');
-  drop.innerHTML=`<div class="ic">✓</div>
-    <div class="chip__meta"><div class="chip__name">${f.name}</div>
-    <div class="chip__size">${fmtSize(f.size)} · ready to file</div></div>
+  const problem=sizeProblem(f), note=problem?'too large':fitsUpload(f)?'ready to file':'large, read in your browser';
+  drop.classList.add('filled'); drop.classList.toggle('refused',!!problem);
+  drop.innerHTML=`<div class="ic">${problem?'!':'✓'}</div>
+    <div class="chip__meta"><div class="chip__name">${esc(f.name)}</div>
+    <div class="chip__size">${fmtSize(f.size)} · ${note}</div></div>
     <button type="button" class="chip__x" id="rm" aria-label="Remove file">✕</button>`;
   document.getElementById('rm').addEventListener('click',e=>{e.stopPropagation();clearFile();});
+  showError(problem);
 }
 function clearFile(){
-  chosen=null; fileInput.value='';
-  drop.classList.remove('filled');
+  chosen=null; fileInput.value=''; showError('');
+  drop.classList.remove('filled','refused');
   drop.innerHTML=`<div class="ic">❧</div><div class="t1"><u>Choose a file</u> or drop it here</div>
     <div class="t2">PDF · TXT · CSV · MD · TSV</div>`;
 }
@@ -340,11 +470,11 @@ drop.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f){fileInp
 // ---- staged progress (indicative) ----
 const STAGES=["Reading source document","Extracting financials · Gemini","Composing outlook &amp; narrative","Typesetting the PDF"];
 let stepTimer=null;
-function renderSteps(active){
+function renderSteps(active,note=''){
   return '<ul class="steps">'+STAGES.map((s,i)=>{
     const cls=i<active?'did':i===active?'on':'';
     const mk=i<active?'✓':i===active?'':'·';
-    return `<li class="${cls}"><span class="mk">${mk}</span><span class="lbl2">${s}</span></li>`;
+    return `<li class="${cls}"><span class="mk">${mk}</span><span class="lbl2">${s}${i===active?note:''}</span></li>`;
   }).join('')+'</ul>';
 }
 function runSteps(el){
@@ -356,41 +486,49 @@ function runSteps(el){
 const form=document.getElementById('form'), btn=document.getElementById('go'),
       golbl=document.getElementById('golbl'), status=document.getElementById('status'),
       tryBtn=document.getElementById('try');
+function showError(m){ status.innerHTML=m?`<div class="msg err">▹ ${esc(m)}</div>`:''; }
 form.addEventListener('submit',e=>{
   e.preventDefault();
-  const company=document.getElementById('company').value.trim();
-  if(!company){ status.innerHTML='<div class="msg err">▹ Name the company under coverage first.</div>';
+  const company=document.getElementById('company').value.trim(), file=chosen;
+  if(!company){ showError('Name the company under coverage first.');
     document.getElementById('company').focus(); return; }
-  if(!chosen){ status.innerHTML='<div class="msg err">▹ Attach a source document to file the report.</div>'; return; }
+  if(!file){ showError('Attach a source document to file the report.'); return; }
+  if(sizeProblem(file)){ showError(sizeProblem(file)); return; }
 
-  const fd=new FormData(); fd.append('company',company); fd.append('document',chosen);
-  fileReport('/generate',fd);
+  fileReport('/generate',async onPage=>({company,
+    document:fitsUpload(file)?file:await readPdf(file,onPage)}));
 });
 tryBtn.addEventListener('click',()=>{
   document.getElementById('company').value='ICICI Bank';
-  fileReport('/api/sample/icici-bank',new FormData());
+  fileReport('/api/sample/icici-bank',()=>({}));
 });
 
-async function fileReport(url,fd){
+// ``fields`` returns what to post. It may take a while: a large PDF is read here first.
+async function fileReport(url,fields){
   const apiKey=document.getElementById('apikey').value.trim();
-  if(apiKey) fd.append('api_key',apiKey);
   btn.disabled=true; tryBtn.disabled=true; golbl.textContent='On the press…';
-  status.innerHTML=''; runSteps(status);
+  status.innerHTML=renderSteps(0);
   status.scrollIntoView({block:'nearest',behavior:'smooth'});
 
   try{
-    const res=await fetch(url,{method:'POST',body:fd});
-    if(!res.ok){ let m='The desk could not complete this report.';
-      try{ m=(await res.json()).error||m; }catch{} throw new Error(m); }
+    const fd=new FormData();
+    const values=await fields((n,of)=>{ status.innerHTML=renderSteps(0,` · page ${n} of ${of}`); });
+    for(const [name,value] of Object.entries(values)) fd.append(name,value);
+    if(apiKey) fd.append('api_key',apiKey);
+    runSteps(status);
+    const res=await fetch(url,{method:'POST',body:fd}).catch(()=>{
+      throw new Error('Could not reach the server. Check your connection and try again.'); });
+    if(!res.ok){ let m; try{ m=(await res.json()).error; }catch{}
+      throw new Error(m||failureMessage(res.status)); }
     const blob=await res.blob();
     const name=(res.headers.get('Content-Disposition')||'').match(/filename="?([^\";]+)/)?.[1]||'Research_Report.pdf';
     const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(blob),download:name});
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
     clearInterval(stepTimer);
-    status.innerHTML=`<div class="msg ok">✓ Filed. <span class="k">Downloaded as</span> ${name}</div>`;
+    status.innerHTML=`<div class="msg ok">✓ Filed. <span class="k">Downloaded as</span> ${esc(name)}</div>`;
   }catch(err){
     clearInterval(stepTimer);
-    status.innerHTML=`<div class="msg err">✕ ${err.message}</div>`;
+    status.innerHTML=`<div class="msg err">✕ ${esc(err.message)}</div>`;
   }finally{
     btn.disabled=false; tryBtn.disabled=false; golbl.textContent='Typeset the report';
   }

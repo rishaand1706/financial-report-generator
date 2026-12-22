@@ -33,7 +33,9 @@ from pdf_template import build_pdf
 from validator import validate_and_derive
 
 ALLOWED_EXTS = {".pdf", ".txt", ".csv", ".md", ".tsv"}
-MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "16"))
+# Vercel refuses request bodies over 4.5 MB (decimal) before they reach this app.
+# static/index.html knows the limit too, and reads larger PDFs in the browser.
+MAX_UPLOAD_MB = float(os.environ.get("MAX_UPLOAD_MB", "4.5"))
 CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "")
 # Parsed allowlist. Default is empty → same-origin only (no CORS headers), which
 # is correct when this app serves its own SPA. Set CORS_ORIGINS to "*" to allow
@@ -50,7 +52,7 @@ SAMPLES = {
 }
 
 app = Flask(__name__, static_folder="static")
-app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = int(MAX_UPLOAD_MB * 1_000_000)
 
 
 # --------------------------------------------------------------------- CORS
@@ -84,7 +86,7 @@ def _add_cors_headers(resp: Response) -> Response:
 
 @app.errorhandler(413)
 def _too_large(_e) -> Tuple[Response, int]:
-    return jsonify(error=f"Uploaded file is too large (max {MAX_UPLOAD_MB} MB)."), 413
+    return jsonify(error=f"Uploaded file is too large (max {MAX_UPLOAD_MB:g} MB)."), 413
 
 
 @app.errorhandler(404)
