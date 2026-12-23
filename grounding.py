@@ -651,6 +651,8 @@ class Grounder:
 
         if not fitting and self._is_sum(label, fig):
             return [], None
+        if self._may_be_adjusted(fitting, label):
+            return [], (WRONG_ITEM, "may be the adjusted figure")
         column = self._wrong_column(fig, fitting, items, period)
         if column:
             return [], (WRONG_PERIOD, f"source column: {column}")
@@ -693,6 +695,22 @@ class Grounder:
                           or not fig.is_common and any(s.row for s in elsewhere)):
             return elsewhere[0].period
         return None
+
+    def _may_be_adjusted(self, found: List[_SourceFigure], label: str) -> bool:
+        """Is this figure "Adjusted net worth" rather than the "Net worth" we call it?
+
+        A chart point may carry both, told apart only by the colour of the bars, and
+        the text has no colours. Such a point vouches for neither, and nor does a
+        table row that is itself labelled "Adjusted ...".
+        """
+        label = re.sub(r"\s*\([^()]*\)", "", label).strip()
+        if not label or re.search(r"\badj", label, re.I):
+            return False
+        adjusted = rf"\badj(?:usted|\.)?\s+{re.escape(label)}\b"
+        pages = self.source.pages_with(adjusted)
+        unclear = [s for s in found if not s.label and s.period and s.page in pages
+                   and sum(s.period == other.period for other in self.source.lines[s.line]) > 1]
+        return bool(unclear) and all(s in unclear or re.search(adjusted, s.label, re.I) for s in found)
 
     def _typed(self, fig: Figure, context: str, items: FrozenSet[str]):
         """Give a bare cell the kind of number its row and column say it is."""
