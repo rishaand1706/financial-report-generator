@@ -48,3 +48,11 @@ def test_enrich_fills_only_blanks(monkeypatch):
     assert data["company_data"]["beta"] == "0.99"                  # existing kept
     assert data["company"]["cmp"] == 1420.0
     assert data["company"]["market_data_source"] == "Yahoo Finance"
+
+
+def test_search_spells_out_ltd(monkeypatch):
+    asked = []
+    monkeypatch.setattr(m, "_get_json", lambda url, opener=None: asked.append(url) or {
+        "quotes": [{"symbol": "HOMEFIRST.BO"}, {"symbol": "HOMEFIRST.NS"}]})
+    assert m.resolve_ticker("Home First Finance Company India Ltd.") == "HOMEFIRST.NS"
+    assert "India%20Limited&" in asked[0]

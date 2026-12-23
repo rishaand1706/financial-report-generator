@@ -327,6 +327,30 @@ def test_company_data_from_memory_is_removed_before_live_data_fills_it():
     assert report["validation"]["figures_removed"] == 2
 
 
+JSW_COVER = "--- page 1 ---\nBSE Limited   National Stock Exchange of India Limited\n" \
+            "Scrip Code: 533148   Scrip Code: JSWENERGY- EQ\nSEC / JSWEL"
+
+
+@pytest.mark.parametrize("nse", ["JSWENERGY", "JSWENERGY-EQ", "JSWENERGY- EQ", "jswenergy"])
+def test_listing_codes_have_to_be_in_the_document(nse):
+    company = {"nse_code": nse, "bse_code": "533148", "bloomberg_code": "JSWE IN"}
+    report = check({"company": company}, JSW_COVER)
+    assert [report["company"][k] for k in ("nse_code", "bse_code", "bloomberg_code")] == ["JSWENERGY", "533148", None]
+    assert flagged(report) == {("Bloomberg code", "JSWE IN"): "not in source"}
+    assert report["validation"]["figures_removed"] == 0         # a code is not a figure
+
+
+def test_part_of_a_code_or_the_name_in_prose_is_not_the_code():
+    company = {"nse_code": "HOMEFIRST", "bse_code": 53314, "bloomberg_code": "JSWE"}
+    report = check({"company": company}, JSW_COVER + "\nHomeFirst lends to first-time buyers")
+    assert [report["company"][k] for k in ("nse_code", "bse_code", "bloomberg_code")] == [None, None, None]
+
+
+def test_a_printed_bloomberg_code_stays():
+    report = check({"company": {"bloomberg_code": "JSW IN"}}, "--- page 1 ---\nBloomberg: JSW  IN   BSE: 533148")
+    assert report["company"]["bloomberg_code"] == "JSW IN"
+
+
 def test_peer_table_is_checked():
     data = {"peer_comparison": {"columns": ["Company", "P/E (x)"], "rows": [{"values": ["Peer A", "16.1"]},
                                                                            {"values": ["Peer B", "19.9"]}]}}
