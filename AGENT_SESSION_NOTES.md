@@ -39,6 +39,21 @@ regressions.
 
 ## Changelog (most recent first)
 
+- **Prompt: drivers and debt, measured live** (2026-12-23, `prompt/drivers-and-debt`; 559 tests):
+  - First runs with a live key (gemini-3.5-flash-lite, low effort). Results are in `benchmark/README.md`.
+  - The prompt names what drove growth, acquisitions included, and puts net debt first among the risks. The model
+    follows the field descriptions in `REPORT_JSON_SPEC` far more than the rules list: as a rule alone, the debt
+    request was ignored in three runs of three.
+  - **Do not ask for a year-ago debt figure outright.** Of five JSW runs that were asked, one gave the right one,
+    two gave wrong ones (net debt without projects under construction, p. 12) and two gave none. A comparison is
+    now allowed only where one chart line or table row has both dates.
+  - The "years" columns in the spec were not why JSW's statements were empty: the old wording gave a half-year P&L too.
+  - Code faults the live runs exposed: "+55%" could not be parsed and was removed; a margin within tolerance kept
+    the model's rounding (13.15% as 13.1); adjusted net worth passed as net worth where a chart shows both.
+  - `GEMINI_REASONING_EFFORT=medium` was no more accurate and took 20 to 45 s. Left at low.
+  - Known limits: most JSW reports still repeat the deck's phrase "healthy balance sheet". The source check does not
+    compare the date in a sentence with the figure's. The free tier allows 15 requests a minute.
+
 - **Charts that read the right way, no false "not available"** (2026-12-23, `fix/charts-and-statements`; 550 tests):
   - Why: a JSW Energy report from the live site had every figure right and all four charts misleading.
   - **Periods.** `validator._sort_chart_periods` puts the chart's periods oldest first, labels and six series
