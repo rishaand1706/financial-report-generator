@@ -39,6 +39,15 @@ regressions.
 
 ## Changelog (most recent first)
 
+- **Example reports regenerated** (2026-12-23, `examples/regenerate`; 561 tests):
+  - Both made from the decks with `generate_report.py` and not edited by hand. ICICI is the first run. JSW is the third:
+    the first printed a Bloomberg code that is not in the deck, the second had "[not in source]" in its outlook.
+  - The README screenshots are pages 1 and 2 of the new ICICI report at 150 dpi.
+  - The page-4 tests used to rely on the examples having no page 4; they now remove those sections themselves.
+  - **Known faults, not fixed here.** Listing codes are not checked against the document: with the current prompt
+    four JSW runs of five gave "JSWE IN" as the Bloomberg code, with the old prompt none did. An NSE code copied as
+    "JSWENERGY-EQ" finds nothing at Yahoo, so that report has no market data, as in the JSW example.
+
 - **Prompt: drivers and debt, measured live** (2026-12-23, `prompt/drivers-and-debt`; 559 tests):
   - First runs with a live key (gemini-3.5-flash-lite, low effort). Results are in `benchmark/README.md`.
   - The prompt names what drove growth, acquisitions included, and puts net debt first among the risks. The model
@@ -103,7 +112,7 @@ regressions.
     checked for the figure and its unit, not for its line item or period.
   - **Not verified:** no LLM access here, so the effect of the new page text and prompt on the model's own
     answers is unmeasured. `benchmark/README.md` has the commands for a live before and after. The reports in
-    `examples/` predate all this and contain wrong figures (JSW above all); regenerate them with a live key.
+    `examples/` predated all this and contained wrong figures; regenerated on 2026-12-23, see above.
 
 - **Gemini by default, Groq as fallback; PDF text safe for any model** (2026-10-15, `main`; 159 tests, coverage 86%):
   - Why: Groq retired `llama-3.3-70b-versatile` on 2026-08-16 (`model_not_found`). Its suggested

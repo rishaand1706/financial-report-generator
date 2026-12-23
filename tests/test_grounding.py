@@ -341,6 +341,7 @@ def test_plain_text_and_csv_documents_work():
 
 
 def test_without_a_source_only_the_arithmetic_is_checked(icici_data):
+    del icici_data["validation"]        # the example's own record of its source check
     report = validate_and_derive(icici_data)
     assert "figures_checked" not in report["validation"]
     assert not flagged(report, "not in source", "wrong line item", "wrong period")

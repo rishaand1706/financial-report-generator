@@ -3,6 +3,7 @@ multiples, peer comparison) and their graceful-degradation behaviour."""
 import copy
 
 import fitz  # PyMuPDF: test-only, pinned in requirements-dev.txt
+import pytest
 
 from validator import validate_and_derive
 from pdf_template import build_pdf, generic_table_data, page4_has_content, peer_table_data
@@ -16,22 +17,38 @@ def _page_count(pdf_bytes):
         doc.close()
 
 
-def test_fixtures_have_no_page4(report_data):
-    # The shipped fixtures predate these fields, so page 4 must be skipped.
-    assert page4_has_content(report_data) is False
-    assert _page_count(build_pdf(validate_and_derive(report_data))) == 3
+def _without_page4(report):
+    """The example report as it would be from a document that gives none of the optional sections."""
+    return {**report, "investment_positives": [], "investment_risks": [], "valuation_multiples": None,
+            "peer_comparison": None}
 
 
-def test_page4_added_when_sections_present(icici_data):
-    d = validate_and_derive(icici_data)
+@pytest.fixture
+def three_pages(icici_data):
+    return _without_page4(icici_data)
+
+
+def test_examples_have_page4(report_data):
+    assert page4_has_content(report_data) is True
+    assert _page_count(build_pdf(validate_and_derive(report_data))) == 4
+
+
+def test_no_page4_without_its_sections(report_data):
+    report = _without_page4(report_data)
+    assert page4_has_content(report) is False
+    assert _page_count(build_pdf(validate_and_derive(report))) == 3
+
+
+def test_page4_added_when_sections_present(three_pages):
+    d = validate_and_derive(three_pages)
     d["investment_positives"] = ["Strong franchise", "Improving asset quality"]
     d["investment_risks"] = ["NIM compression"]
     assert page4_has_content(d) is True
     assert _page_count(build_pdf(d)) == 4
 
 
-def test_valuation_multiples_trigger_page4(icici_data):
-    d = validate_and_derive(icici_data)
+def test_valuation_multiples_trigger_page4(three_pages):
+    d = validate_and_derive(three_pages)
     d["valuation_multiples"] = {
         "columns": ["FY24A", "FY25E"],
         "rows": [{"label": "P/E (x)", "values": ["18.2", "16.1"]}],
@@ -40,8 +57,8 @@ def test_valuation_multiples_trigger_page4(icici_data):
     assert _page_count(build_pdf(d)) == 4
 
 
-def test_empty_valuation_multiples_do_not_trigger_page4(icici_data):
-    d = validate_and_derive(icici_data)
+def test_empty_valuation_multiples_do_not_trigger_page4(three_pages):
+    d = validate_and_derive(three_pages)
     d["valuation_multiples"] = {
         "columns": ["FY24A", "FY25E"],
         "rows": [{"label": "P/E (x)", "values": [None, None]}],  # all blank
@@ -49,8 +66,8 @@ def test_empty_valuation_multiples_do_not_trigger_page4(icici_data):
     assert page4_has_content(d) is False
 
 
-def test_peer_comparison_triggers_page4(icici_data):
-    d = validate_and_derive(icici_data)
+def test_peer_comparison_triggers_page4(three_pages):
+    d = validate_and_derive(three_pages)
     d["peer_comparison"] = {
         "columns": ["Company", "P/E (x)"],
         "rows": [{"values": ["ICICI Bank", "16.1"]}],
