@@ -20,7 +20,7 @@ ENTITIES = {"Standalone": 780, "JSW Energy (Barmer)": 574, "JSW Energy (Utkal)":
             "JSW Renew Energy (SECI IX)": 219, "JSW Renew Energy Two (SECI X)": 121, "Kutehr": 78, "JPTL": 11}
 DECK = "\n".join([
     "--- page 10 ---", "Particulars in ₹ Crore   Q2 FY26   Q2 FY25",
-    "Total Revenue   5,361   3,459", "EBITDA   3,180   1,907", "Profit After Tax   705   853",
+    "Total Revenue   5,361   3,459", "EBITDA   3,180   1,907", "EBITDA Margin(%)   59%   55%", "Profit After Tax   705   853",
     "--- page 37 ---", "Particulars in ₹ Crore   Q2 FY26",
     *(f"{name}   {value:,}" for name, value in ENTITIES.items()), "Consolidated   5,177"])
 LEFT_OUT = ("Standalone", "O2 Power", "Kutehr", "JPTL")         # by the model
@@ -197,3 +197,47 @@ def test_only_statements_with_figures_are_printed(filled):
 def test_rupee_sign_in_a_column_unit_has_no_stray_space():
     assert pdf_safe("Diluted EPS (₹)") == "Diluted EPS (Rs.)"
     assert pdf_safe("₹ 4.04 (₹4.89)") == "Rs. 4.04 (Rs. 4.89)"
+
+
+@pytest.mark.parametrize("growth", ["55%", "+55%", "+55.0"])
+def test_growth_with_a_plus_sign_is_recomputed_like_any_other(growth):
+    # two live runs on 2026-12-23 wrote "+55%", which was removed as "not in source"
+    report = check({"company": {"currency_unit": "Rs. cr"}, "quarterly_financials": {
+        "columns": ["Q2FY26", "Q2FY25", "YoY Growth (%)"],
+        "rows": [{"label": "Total Revenue", "values": ["5,361", "3,459", growth]}]}})
+    assert report["quarterly_financials"]["rows"][0]["values"][2] == growth
+
+
+def test_a_margin_the_deck_does_not_print_is_rounded_by_us():
+    report = copy.deepcopy(REPORT)
+    report["charts"]["pat_margin_pct"] = [13.1, 24.7]           # 705 / 5,361 = 13.15%
+    report["quarterly_financials"] = {"columns": ["Q2FY26", "Q2FY25"], "rows": [
+        {"label": "Total Revenue", "values": ["5,361", "3,459"]}, {"label": "EBITDA", "values": ["3,180", "1,907"]},
+        {"label": "EBITDA Margin (%)", "values": ["59%", "55%"]}, {"label": "PAT", "values": ["705", "853"]},
+        {"label": "PAT Margin (%)", "values": ["13.1", "24.7"]}]}
+    report = check(report)
+    assert report["charts"]["pat_margin_pct"] == [24.7, 13.2]
+    rows = {row["label"]: row["values"] for row in report["quarterly_financials"]["rows"]}
+    assert rows["PAT Margin (%)"] == ["13.2", "24.7"]
+    assert rows["EBITDA Margin (%)"] == ["59%", "55%"]          # printed on page 10, so kept as it is
+
+
+@pytest.mark.parametrize("label,value,kept", [
+    ("Net Worth", "22,031", False), ("Net worth (Rs. cr)", "29,124", False),    # which bar is which?
+    ("Adjusted Net Worth", "22,031", True), ("Net Debt", "61,960", True)])
+def test_net_worth_is_left_blank_when_the_chart_also_shows_adjusted_net_worth(label, value, kept):
+    # page 13: 22,031 is the dark part of the bar (adjusted), 29,124 the whole bar; page 15 names the first
+    deck = "\n".join(["--- page 13 ---", "Net Debt (₹ Cr)   Net Worth (₹ Cr)* & Cash Returns (%)",
+                      "Jun-25: 27,738, 21,378   Sep-25: 29,124, 22,031", "Jun-25: 59,313   Sep-25: 61,960",
+                      "Adjusted Net Worth (₹ Cr) **   Net Worth (₹ Cr)",
+                      "--- page 15 ---", "Particulars   Jun-25   Sep-25", "Adjusted Net Worth*   21,378   22,031"])
+    report = check({"company": {"currency_unit": "Rs. cr"}, "financial_statements": {"balance_sheet": {
+        "columns": ["Sep-25"], "rows": [{"label": label, "values": [value]}]}}}, deck)
+    assert report["financial_statements"]["balance_sheet"]["rows"][0]["values"] == [value if kept else None]
+
+
+def test_a_row_the_deck_only_gives_adjusted_is_kept():
+    deck = "\n".join(["--- page 4 ---", "Rs. crore   Q2 FY26   Q2 FY25", "Adjusted EBITDA   3,180   1,907"])
+    report = check({"company": {"currency_unit": "Rs. cr"}, "quarterly_financials": {
+        "columns": ["Q2FY26", "Q2FY25"], "rows": [{"label": "EBITDA", "values": ["3,180", "1,907"]}]}}, deck)
+    assert report["quarterly_financials"]["rows"][0]["values"] == ["3,180", "1,907"]

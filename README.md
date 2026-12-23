@@ -127,7 +127,7 @@ either variable; `GEMINI_API_KEY` is just the clearer name for a Gemini key.
 .venv/bin/python -m pytest
 ```
 
-550 tests, fully offline: they read small PDFs drawn for the purpose, replay a real faulty
+559 tests, fully offline: they read small PDFs drawn for the purpose, replay a real faulty
 report, and read the finished PDFs back. The Gemini/Groq call and the market-data fetch are
 mocked, so no network or API key is needed. The tests of the page's JavaScript run in Node
 and are skipped where it is missing. CI runs everything on Python 3.11 & 3.12 on every push.

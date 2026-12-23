@@ -58,6 +58,21 @@ after this version's checks.
 They show what the checks do. They do not show what the new page text and prompt do to the model's own
 answers; that needs the live runs above.
 
+### Live runs, 2026-12-23
+
+gemini-3.5-flash-lite at low effort, both prompts with the same source checks. JSW five runs each; the other decks
+one run with the old prompt and two with the new one. No figure was wrong in any of them after the checks.
+
+| Deck | Old prompt, exact | New prompt, exact |
+|---|---|---|
+| JSW Energy | 93 of 120 | 109 of 120 |
+| L&T Technology Services | 22 of 23 | 46 of 46 |
+| ICICI Bank | 20 of 25 | 41 of 50 |
+| Home First | 23 of 25 | 45 of 50 |
+
+One JSW run can differ from the next by five figures, so compare five runs, not one. Reading the reports matters too:
+the scorer did not notice a wrong net debt figure in a sentence.
+
 ## Checking or adding a truth value
 
 Each figure names its page: `page` is the page of the PDF, and `slide_number` at the top of the file says how

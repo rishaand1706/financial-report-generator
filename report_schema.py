@@ -31,7 +31,7 @@ REPORT_JSON_SPEC = r"""
     "currency_unit": "string — money unit of the document's main financial tables, e.g. 'Rs. cr' or 'Rs. bn' or 'Rs. mn'. Every money figure in this JSON is in this unit"
   },
   "summary_bullets": ["4-6 strings — key result takeaways with numbers"],
-  "outlook_valuation": "1 paragraph (4-6 sentences) — outlook and valuation view",
+  "outlook_valuation": "1 paragraph (3-5 sentences) — what drove the period, and the outlook the document gives",
   "company_data": {
     "market_cap": "string or null", "week52_high_low": "string or null",
     "enterprise_value": "string or null", "outstanding_shares": "string or null",
@@ -55,9 +55,9 @@ REPORT_JSON_SPEC = r"""
     "columns": ["3-5 fiscal years, e.g. 'FY24A','FY25A','FY26E'"],
     "rows": [{"label": "e.g. Sales / Growth (%) / EBITDA / EBITDA Margin (%) / Adj. PAT / EPS / P/E / P/B / ROE (%)", "values": ["strings"]}]
   },
-  "key_highlights": ["5-7 strings — detailed commentary bullets (operational drivers, segments, guidance)"],
+  "key_highlights": ["5-7 strings — first what the document says drove revenue and profit, acquisitions included; then net debt and leverage; segments; guidance"],
   "investment_positives": ["3-5 strings — bull-case points / reasons to own the stock, or [] if none stated"],
-  "investment_risks": ["3-5 strings — key risks to the thesis (macro, execution, regulatory), or [] if none stated"],
+  "investment_risks": ["3-5 strings — net debt and leverage first, if the document gives them; then other risks to the thesis, or [] if none stated"],
   "valuation_multiples": {
     "columns": ["2-5 fiscal years, e.g. 'FY24A','FY25E','FY26E'"],
     "rows": [{"label": "P/E (x) / P/B (x) / EV/EBITDA (x) / EV/Sales (x) / Dividend Yield (%) / ROE (%) / ROCE (%)", "values": ["strings, one per year, null if unknown"]}]
@@ -143,6 +143,10 @@ Rules:
 - Missing values must be JSON null — NEVER the string "null", "NA" or "-".
 - Chart series: include only quarters whose figures actually appear in the document. Do NOT
   interpolate or estimate intermediate quarters. Two data points are enough.
+- DRIVERS: name what the document says drove revenue and profit, acquisitions first. Give a reason or a
+  forecast only if the document does.
+- DEBT: compare net debt or leverage with an earlier date only if one chart line or table row gives both
+  dates; otherwise give the latest figure alone. If it rose, do not call the balance sheet healthy.
 - investment_positives / investment_risks: extract from the document's commentary; if the
   document states none, return []. Do NOT invent generic boilerplate risks.
 - peer_comparison: ONLY populate rows if the document actually names peer companies with

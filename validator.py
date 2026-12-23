@@ -33,7 +33,7 @@ GROWTH_TOL_PP = 0.8      # tolerance for growth % checks (percentage points)
 MARGIN_TOL_PP = 0.5      # tolerance for margin checks
 BASIS_GUARD_PP = 15.0    # beyond this, assume a different metric basis; don't "correct"
 
-_NUM_RE = re.compile(r"^-?\(?\s*-?[\d,]+(?:\.\d+)?\s*\)?%?$")
+_NUM_RE = re.compile(r"^[-+]?\(?\s*-?[\d,]+(?:\.\d+)?\s*\)?%?$")
 
 
 def parse_num(s):
@@ -296,7 +296,11 @@ def _check_table_margins(block, checks, prefix="", printed=None):
                 margin_vals[i] = f"{computed:.1f}"
                 changed = True
                 checks.add(name, None, computed, "filled", cell=cell)
-            elif abs(computed - reported) <= MARGIN_TOL_PP or printed and printed(margin_vals[i], disp, cols[i]):
+            elif printed and printed(margin_vals[i], disp, cols[i]):
+                checks.add(name, reported, computed, "ok", cell=cell)
+            elif abs(computed - reported) <= MARGIN_TOL_PP:
+                if printed:             # ours, not the document's: 13.15 is 13.2, not 13.1
+                    margin_vals[i], changed = f"{computed:.1f}", True
                 checks.add(name, reported, computed, "ok", cell=cell)
             elif abs(computed - reported) >= BASIS_GUARD_PP and not true_revenue:
                 checks.add(name, reported, computed, "skipped")
@@ -383,8 +387,12 @@ def _check_chart_margins(data, checks, printed=None):
             reported = parse_num(margins[i])
             if reported is None:
                 status = "filled"
-            elif abs(margin - reported) <= MARGIN_TOL_PP or printed and printed(reported, disp, labels[i]):
+            elif printed and printed(reported, disp, labels[i]):
                 status = "ok"
+            elif abs(margin - reported) <= MARGIN_TOL_PP:
+                status = "ok"
+                if printed:             # as in _check_table_margins
+                    margins[i] = round(margin, 1)
             else:
                 status, other_metric = "corrected", True
             if status != "ok":
