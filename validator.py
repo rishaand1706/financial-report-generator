@@ -26,7 +26,7 @@ Statuses:
 """
 import re
 
-from grounding import NOT_IN_SOURCE, WRONG_ITEM, WRONG_PERIOD, Grounder, Source
+from grounding import NOT_IN_SOURCE, WRONG_ITEM, WRONG_PERIOD, Grounder, Source, comparable_periods
 
 REMOVED = (NOT_IN_SOURCE, WRONG_ITEM, WRONG_PERIOD)
 GROWTH_TOL_PP = 0.8      # tolerance for growth % checks (percentage points)
@@ -82,6 +82,31 @@ def _normalize_shape(data: dict) -> dict:
             if sk in fs and not isinstance(fs[sk], dict):
                 fs[sk] = {}
     return data
+
+
+_CHART_SERIES = ("revenue", "revenue_growth_pct", "ebitda", "ebitda_margin_pct", "pat", "pat_margin_pct")
+
+
+def _sort_chart_periods(data):
+    """Put the chart's periods oldest first, as the spec asks; models also copy a
+    table's newest-first columns, and then growth is drawn as a fall.
+
+    The order is left alone when a label cannot be read, or when quarters are mixed
+    with longer periods: those are not points on one line.
+    """
+    charts = data.get("charts") or {}
+    labels = charts.get("quarter_labels")
+    if not isinstance(labels, list):
+        return
+    groups = comparable_periods(labels)
+    if len(groups) != 1 or len(groups[0]) != len(labels) or groups[0] == sorted(groups[0]):
+        return
+    order = groups[0]
+    charts["quarter_labels"] = [labels[i] for i in order]
+    for key in _CHART_SERIES:
+        series = charts.get(key)
+        if isinstance(series, list) and series:
+            charts[key] = [series[i] if i < len(series) else None for i in order] + series[len(labels):]
 
 
 def _growth(cur, prev):
@@ -395,6 +420,7 @@ def validate_and_derive(data: dict, source: Source = None) -> dict:
     saved JSON, say) only the arithmetic is checked.
     """
     data = _normalize_shape(data)
+    _sort_chart_periods(data)       # before any check that reads one period against the last
     checks = Checks()
     earlier = data.pop("company_data_checks", None) or {}
     if source is None:                      # a saved report: keep the record of what was removed

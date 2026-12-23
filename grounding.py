@@ -235,6 +235,7 @@ def _same_item(a: Set[str], b: Set[str]) -> bool:
 
 _FISCAL_RE = re.compile(r"(?:(?P<q>Q[1-4]|[1-4]Q)|(?P<h>H[12]|[12]H)|(?P<m>[369]M))?(?P<fy>FY)?(?:20)?(?P<year>\d\d)[AE]?")
 _DATE_RE = re.compile(r"(?P<month>[A-Z]{3})[A-Z]*(?:\d{1,2})?(?:20)?(?P<year>\d\d)")
+_MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 
 
 def _period(text: str) -> Optional[Tuple[str, str, str]]:
@@ -245,6 +246,28 @@ def _period(text: str) -> Optional[Tuple[str, str, str]]:
         return "fiscal", "".join(sorted(m["q"] or m["h"] or m["m"] or "FY")), m["year"]
     m = _DATE_RE.fullmatch(text)
     return ("date", m["month"], m["year"]) if m else None
+
+
+def comparable_periods(labels) -> List[List[int]]:
+    """Positions of the labels that name periods of one length, oldest first: one
+    list per length, in the order the lengths first appear. ``["Q2FY26", "Q2FY25",
+    "FY25", "YoY"]`` gives ``[[1, 0], [2]]``. Labels that name no period are left out."""
+    groups: Dict[Tuple[str, str], List[tuple]] = {}
+    for i, label in enumerate(labels):
+        period = _period(label)
+        if not period:
+            continue
+        system, part, year = period
+        if system == "date":
+            if part not in _MONTHS:
+                continue
+            length, at = "", _MONTHS.index(part)
+        elif part[1] in "QH":
+            length, at = part[1], int(part[0])
+        else:                                       # "FY", or "6M" and "9M", which differ in length
+            length, at = part, 0
+        groups.setdefault((system, length), []).append((int(year), at, i))
+    return [[i for _, _, i in sorted(group)] for group in groups.values()]
 
 
 # Periods that end on the same day: a balance sheet for one is right for the other.
@@ -483,6 +506,7 @@ _PRICES = (("cmp", "CMP", r"\bcmp\b|(?:market|share|stock|closing)\s*price"),
            ("target_price", "Target price", r"target\s*price|price\s*target|\btp\b"))
 _DERIVED_COLUMN_RE = re.compile(r"yoy|qoq|growth|chg|change", re.I)
 _DERIVED_ROW_RE = re.compile(r"growth|(?<!interest )margin", re.I)
+_TOTAL_RE = re.compile(r"\b(?:total|consolidated|overall|group)\b", re.I)
 
 
 def _is_missing(cell) -> bool:
@@ -535,6 +559,10 @@ class Grounder:
             name = self._name_series(charts, key, name)
             self._check_series(charts, key, f"{name} chart", labels, name)
         self._check_series(charts, "segment_values", "Mix chart", charts.get("segment_labels") or [], "")
+        charts.pop("segment_total", None)           # only the document can say what the whole is
+        total = self._segment_total(charts)
+        if total is not None:
+            charts["segment_total"] = total
 
     def check_derived(self) -> None:
         """Growth, margins and prose: these may also rest on a recomputed figure."""
@@ -789,6 +817,41 @@ class Grounder:
             return label
         charts[f"{key}_label"] = min(shared & {"net interest income", "operating profit"}).capitalize()
         return charts[f"{key}_label"]
+
+    def _segment_total(self, charts: dict) -> Optional[float]:
+        """What the parts of the mix chart add up to, if the document prints that sum.
+
+        A model may list 8 of a company's 12 entities, and shares of those 8 are
+        shares of nothing. The sum has to be on the page the parts came from, in
+        the same column where that is known. A row that calls itself the total may
+        be 1% off, for what a group eliminates between its own companies; any other
+        figure has to match, and be long enough not to match by chance.
+        """
+        labels, series = charts.get("segment_labels"), charts.get("segment_values")
+        parts = [(str(label), value) for label, value in
+                 zip(labels if isinstance(labels, list) else [], series if isinstance(series, list) else [])
+                 if isinstance(value, (int, float)) and not isinstance(value, bool)]
+        if len(parts) < 2 or any(value <= 0 for _, value in parts):
+            return None
+        cells = []
+        for label, value in parts:
+            key = read_label(label).key
+            cells.append([s for fig in _cell_figures(value) for s in self.source.find(fig, loose=True)
+                          if not s.row or not key or key & s.row])
+        total = sum(value for _, value in parts)
+        for page in set.intersection(*({s.page for s in found} for found in cells)):
+            here = [[s for s in found if s.page == page] for found in cells]
+            periods = set.intersection(*({s.period for s in found} for found in here))
+            rounding = sum(min(s.figure.step for s in found) for found in here) / 2
+            for src in self.source.figures:
+                named = _TOTAL_RE.search(src.label)
+                if (src.page != page or src.figure.kind == "%" or periods and src.period not in periods
+                        or src.figure.is_common and not named):
+                    continue
+                slack = 0.01 * total if named else rounding
+                if abs(src.figure.value - total) <= slack + 1e-9:
+                    return src.figure.value
+        return None
 
     def _is_series_growth(self, charts: dict, key: str, i: int) -> bool:
         """A growth point that follows from the chart's own bars."""

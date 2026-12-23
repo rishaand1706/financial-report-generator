@@ -13,6 +13,7 @@ from typing import List, Optional, Sequence
 
 from reportlab.lib.colors import HexColor, white
 
+from grounding import comparable_periods
 from pdf_text import pdf_safe
 
 Number = Optional[float]
@@ -22,13 +23,16 @@ NAVY = HexColor("#1b3a5c")
 ORANGE = HexColor("#e07b39")
 GREY = HexColor("#8a8f98")
 LIGHT = HexColor("#e6ecec")
+INK = HexColor("#33414f")
 DONUT_PALETTE = [TEAL, NAVY, ORANGE, HexColor("#5da9a5"), HexColor("#9db4c8"), GREY]
+MAX_BARS = 12       # what fits a panel at a readable size
 
 
 def _is_number(v) -> bool:
     """True for real int/float values only. Excludes bool (a subclass of int),
-    so a stray True/False from a bad extraction is dropped, not plotted as 1/0."""
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    so a stray True/False from a bad extraction is dropped, not plotted as 1/0,
+    and NaN and infinity, which json.loads accepts and a PDF cannot draw."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < math.inf
 
 
 def _parse_num(x) -> Optional[float]:
@@ -72,12 +76,14 @@ def build_comparison_panel(block: Optional[dict], title: str = None) -> Optional
     """
     block = block or {}
     cols = [str(cc) for cc in (block.get("columns") or [])]
-    # compare the earliest vs the latest period column (widest YoY span)
+    # compare the earliest vs the latest period column (widest YoY span), and only
+    # periods of one length: a quarter against a half-year is not growth
     period_cols = [i for i, name in enumerate(cols)
                    if "%" not in name and "growth" not in name.lower()]
-    if len(period_cols) < 2:
+    alike = next((group for group in comparable_periods(cols) if len(group) > 1), period_cols)
+    if len(alike) < 2:
         return None
-    idx = [period_cols[0], period_cols[-1]]
+    idx = [alike[0], alike[-1]]
     triples = []
     for r in block.get("rows") or []:
         vals = r.get("values") or []
@@ -91,6 +97,15 @@ def build_comparison_panel(block: Optional[dict], title: str = None) -> Optional
     return {"kind": "grouped", "labels": labels, "a": a_vals, "b": b_vals,
             "a_label": cols[idx[0]], "b_label": cols[idx[1]],
             "title": title or f"{cols[idx[1]]} vs {cols[idx[0]]}"}
+
+
+def _is_whole(values: Sequence[float], total: Number) -> bool:
+    """Can these parts be drawn as a pie? Only if they add up to something: about
+    100%, or ``total``, the sum the document itself prints (see grounding.py).
+    Shares of an incomplete list would all be too large."""
+    if any(v <= 0 for v in values) or len(values) > len(DONUT_PALETTE):
+        return False
+    return abs(sum(values) - 100) <= 2 or _is_number(total) and abs(sum(values) - total) <= 0.011 * total
 
 
 def build_all_charts(charts: Optional[dict], quarterly: Optional[dict] = None,
@@ -124,10 +139,11 @@ def build_all_charts(charts: Optional[dict], quarterly: Optional[dict] = None,
 
     seg_pairs = [(str(l), v) for l, v in
                  zip(charts.get("segment_labels") or [], charts.get("segment_values") or [])
-                 if _is_number(v) and v > 0]
-    if len(seg_pairs) >= 2:
+                 if _is_number(v)]
+    if len(seg_pairs) >= 2 and any(v > 0 for _, v in seg_pairs):
         labs, vals = zip(*seg_pairs)
-        out["segment"] = {"kind": "donut", "labels": list(labs), "values": list(vals),
+        out["segment"] = {"kind": "donut" if _is_whole(vals, charts.get("segment_total")) else "hbar",
+                          "labels": list(labs), "values": list(vals),
                           "title": charts.get("segment_title") or "Business Mix"}
 
     if not any(k in out for k in ("revenue", "ebitda", "pat")):
@@ -156,6 +172,8 @@ def draw_panel(c, panel: dict, x: float, y: float, w: float, h: float) -> None:
         _draw_bar_line(c, panel, x, y, w, h)
     elif panel["kind"] == "donut":
         _draw_donut(c, panel, x, y, w, h)
+    elif panel["kind"] == "hbar":
+        _draw_hbar(c, panel, x, y, w, h)
     elif panel["kind"] == "grouped":
         _draw_grouped(c, panel, x, y, w, h)
 
@@ -324,12 +342,54 @@ def _draw_donut(c, p: dict, x: float, y: float, w: float, h: float) -> None:
 
     # legend
     lx = cx + r + 12
-    ly = cy + min(len(labels), 6) * 5 - 3
-    c.setFont("Helvetica", 5.8)
-    for i, lab in enumerate(labels[:6]):
+    names = [_wrap_two_lines(c, lab, "Helvetica", 5.8, x + w - lx - 8) for lab in labels]
+    ly = cy + sum(4 + 6 * len(name) for name in names) / 2 - 8
+    for i, name in enumerate(names):
         c.setFillColor(DONUT_PALETTE[i % len(DONUT_PALETTE)])
         c.rect(lx, ly, 5, 5, fill=1, stroke=0)
-        c.setFillColor(GREY)
-        name = lab if len(lab) <= 18 else lab[:17] + "…"
-        c.drawString(lx + 8, ly, name)
-        ly -= 10
+        c.setFillColor(GREY); c.setFont("Helvetica", 5.8)
+        for line in name:
+            c.drawString(lx + 8, ly, line)
+            ly -= 6
+        ly -= 4
+
+
+def _amounts(values: Sequence[float]) -> List[str]:
+    """The values as text, all with the decimals the most precise one needs (two at most)."""
+    decimals = next((d for d in (0, 1) if all(round(v, d) == round(v, 2) for v in values)), 2)
+    return [f"{v:,.{decimals}f}" for v in values]
+
+
+def _draw_hbar(c, p: dict, x: float, y: float, w: float, h: float) -> None:
+    """Parts that make no whole: one bar each, largest first, with its own amount."""
+    top_y = y + h
+    _title(c, p["title"], x, top_y)
+    parts = sorted(zip(p["labels"], p["values"]), key=lambda part: -part[1])
+    left_out = len(parts) - MAX_BARS
+    parts = parts[:MAX_BARS]
+    amounts = _amounts([v for _, v in parts])
+    top, bottom = top_y - 16, y + (8 if left_out > 0 else 1)
+
+    font, size = "Helvetica", 5.8
+    row_h = min((top - bottom) / len(parts), 17)
+    name_w = min(max(c.stringWidth(name, font, size) for name, _ in parts), w * 0.42)
+    amount_w = max(c.stringWidth(amount, font, size) for amount in amounts)
+    bar_x, bar_w = x + name_w + 6, w - name_w - amount_w - 12
+    largest = max(v for _, v in parts)
+    for i, (name, value) in enumerate(parts):
+        mid = top - row_h * (i + 0.5)
+        lines = _wrap_two_lines(c, name, font, size, name_w)
+        c.setFillColor(INK); c.setFont(font, size)
+        for n, line in enumerate(lines):
+            c.drawRightString(bar_x - 4, mid - 2 + (len(lines) - 1) * 2.7 - n * 5.4, line)
+        length = max(value, 0) / largest * bar_w
+        if length:
+            c.setFillColor(TEAL)
+            c.rect(bar_x, mid - row_h * 0.3, length, row_h * 0.6, fill=1, stroke=0)
+        c.setFillColor(INK)
+        c.drawString(bar_x + length + 3, mid - 2, amounts[i])
+    c.setStrokeColor(LIGHT); c.setLineWidth(0.6)
+    c.line(bar_x, top, bar_x, top - row_h * len(parts))
+    if left_out > 0:
+        c.setFillColor(GREY); c.setFont(font, 5.4)
+        c.drawString(x, y + 1, f"+ {left_out} smaller, not shown")

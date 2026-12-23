@@ -9,6 +9,7 @@ an empty box. Map them to characters both fonts have.
 import re
 
 _RUPEE_RE = re.compile("\u20b9\\s*")
+_RUPEE_UNIT_RE = re.compile("\u20b9\\s*(?=\\))")      # "Diluted EPS (\u20b9)": no space before the bracket
 
 _SUBSTITUTES = str.maketrans({
     "\u2010": "-",    # hyphen
@@ -27,4 +28,4 @@ _SUBSTITUTES = str.maketrans({
 
 def pdf_safe(s: str) -> str:
     """Return ``s`` with every character the PDF fonts lack replaced."""
-    return _RUPEE_RE.sub("Rs. ", s).translate(_SUBSTITUTES)
+    return _RUPEE_RE.sub("Rs. ", _RUPEE_UNIT_RE.sub("Rs.", s)).translate(_SUBSTITUTES)

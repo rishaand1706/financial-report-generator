@@ -575,28 +575,29 @@ def draw_page3(c, d):
     y = PAGE_H - 60
     body_w = PAGE_W - 2 * M
     unit = co.get("currency_unit")
-    y -= section_title(c, f"Financial Statements ({unit})" if unit else "Financial Statements", M, y, body_w)
 
+    # An empty statement is left out. Why the model returned nothing is unknown, so
+    # the report must not say that the document lacks it.
     fs = d.get("financial_statements") or {}
-    col_w = (body_w - 18) / 2
-    xs = [M, M + col_w + 18]
-    heights = [y, y]
-    for i, key in enumerate(("profit_loss", "balance_sheet", "cashflow", "ratios")):
-        block = fs.get(key) or {}
-        data = generic_table_data(block, max_rows=14)
-        col = i % 2
-        cy = heights[col]
-        _text(c, xs[col], cy - 8, v(block.get("title"), key.replace("_", " ").title()),
-              FONT_SEMI, 8.4, ACCENT, tracking=0.4)
-        cy -= 15
-        if data:
+    tables = [(v((fs.get(key) or {}).get("title"), key.replace("_", " ").title()),
+               generic_table_data(fs.get(key), max_rows=14))
+              for key in ("profit_loss", "balance_sheet", "cashflow", "ratios")]
+    tables = [(title, data) for title, data in tables if data]
+    if tables:
+        y -= section_title(c, f"Financial Statements ({unit})" if unit else "Financial Statements", M, y, body_w)
+        col_w = body_w if len(tables) == 1 else (body_w - 18) / 2
+        xs = [M, M + col_w + 18]
+        heights = [y, y]
+        for i, (title, data) in enumerate(tables):
+            col = i % 2
+            cy = heights[col]
+            _text(c, xs[col], cy - 8, title, FONT_SEMI, 8.4, ACCENT, tracking=0.4)
+            cy -= 15
             ncols = len(data[0]) - 1
             cwid = [col_w * 0.40] + [col_w * 0.60 / max(1, ncols)] * ncols
             cy -= draw_table(c, xs[col], cy, data, cwid, font_size=6.0)
-        else:
-            cy -= draw_para(c, "Not available in source document.", xs[col], cy, col_w, P_BODY)
-        heights[col] = cy - 16
-    y = min(heights) - 4
+            heights[col] = cy - 16
+        y = min(heights) - 4
 
     val = d.get("validation") or {}
     if val.get("total"):
