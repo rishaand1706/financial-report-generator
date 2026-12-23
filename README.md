@@ -59,7 +59,7 @@ quality; an industrial renders revenue/EBITDA/debt — with no per-company code.
   company name and pulls market cap, 52-wk range, beta, dividend yield, shares and CMP
   from Yahoo Finance using **only the Python standard library** (cookie/crumb handshake
   and all) — so the Company Data rail is populated, not a wall of "—".
-- **Native vector charts, no matplotlib.** `charts.py` draws bar+line and donut charts
+- **Native vector charts, no matplotlib.** `charts.py` draws bar, bar+line and donut charts
   directly onto the ReportLab canvas. Dropping matplotlib **and** PyMuPDF took the
   serverless bundle from **~180 MB to ~25 MB** with fast cold starts.
 - **Graceful degradation.** Anything absent from the source is `null` → renders as "—" or
@@ -127,7 +127,7 @@ either variable; `GEMINI_API_KEY` is just the clearer name for a Gemini key.
 .venv/bin/python -m pytest
 ```
 
-515 tests, fully offline: they read small PDFs drawn for the purpose, replay a real faulty
+550 tests, fully offline: they read small PDFs drawn for the purpose, replay a real faulty
 report, and read the finished PDFs back. The Gemini/Groq call and the market-data fetch are
 mocked, so no network or API key is needed. The tests of the page's JavaScript run in Node
 and are skipped where it is missing. CI runs everything on Python 3.11 & 3.12 on every push.

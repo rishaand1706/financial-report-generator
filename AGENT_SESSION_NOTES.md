@@ -39,6 +39,22 @@ regressions.
 
 ## Changelog (most recent first)
 
+- **Charts that read the right way, no false "not available"** (2026-12-23, `fix/charts-and-statements`; 550 tests):
+  - Why: a JSW Energy report from the live site had every figure right and all four charts misleading.
+  - **Periods.** `validator._sort_chart_periods` puts the chart's periods oldest first, labels and six series
+    together, before the source check. The model had copied a newest-first table, so growth looked like a fall
+    and the correct 55% was removed. `grounding.comparable_periods` does the ordering; it leaves labels alone
+    that it cannot read or that differ in length (a quarter and a half-year). `build_comparison_panel` uses it too,
+    so the fallback chart never sets a quarter against a year.
+  - **Mix chart.** A pie only when up to six parts make a whole: about 100%, or a sum the deck prints on the page
+    the parts came from (`Grounder._segment_total`, saved as `charts.segment_total`). Anything else is a bar per
+    part with its amount. JSW's pie had shown Mahanadi at 39% of 8 listed entities; it is 30% of all 12.
+  - **Statements.** Empty statement tables are left out. The PDF used to say "Not available in source document",
+    which was false for JSW: nobody knows why the model returned nothing.
+  - "Diluted EPS (Rs. )" is now "(Rs.)".
+  - Known limit: a chart series sent as a bare number instead of a list still crashes `_check_chart_margins`.
+  - **Not verified:** no model call was made. Whether the model fills the JSW statement tables is a prompt question.
+
 - **Right figures from real investor decks** (2026-12-22, `fix/real-deck-extraction`; 515 tests, coverage 94%):
   - Why: the live site refused the 4.6 MB Home First deck, and its report on a compressed copy had a crore
     figure labelled Mn, ROA plotted as "PAT margin", EPS for years the deck does not give, and one table row
