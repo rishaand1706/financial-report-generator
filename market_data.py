@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.parse
 import urllib.request
 from http.cookiejar import CookieJar
@@ -78,7 +79,8 @@ def resolve_ticker(name: str, nse_code: Optional[str] = None, opener=None) -> Op
     otherwise search Yahoo by company name and pick the NSE (.NS) listing."""
     if nse_code and nse_code.strip() and nse_code.strip() not in ("—", "-"):
         return f"{nse_code.strip().upper()}.NS"
-    q = urllib.parse.quote(name)
+    # The search finds "Home First Finance Company India Limited" but nothing for "... Ltd."
+    q = urllib.parse.quote(re.sub(r"\bLtd\b\.?", "Limited", name, flags=re.I))
     data = _get_json(f"https://query1.finance.yahoo.com/v1/finance/search?q={q}&quotesCount=6", opener)
     if not data:
         return None

@@ -52,8 +52,8 @@ after this version's checks.
 | Saved report | As it was | After the checks |
 |---|---|---|
 | Home First, live site, 2026-12-22 | 19 exact, 6 wrong, 0 missing | 24 exact, 0 wrong, 1 missing |
-| ICICI Bank, `examples/` | 16 exact, 2 wrong, 7 missing | 16 exact, 0 wrong, 9 missing |
-| JSW Energy, `examples/` | 10 exact, 5 wrong, 9 missing | 13 exact, 1 wrong, 10 missing |
+| ICICI Bank, `examples/` of July 2026 | 16 exact, 2 wrong, 7 missing | 16 exact, 0 wrong, 9 missing |
+| JSW Energy, `examples/` of July 2026 | 10 exact, 5 wrong, 9 missing | 13 exact, 1 wrong, 10 missing |
 
 They show what the checks do. They do not show what the new page text and prompt do to the model's own
 answers; that needs the live runs above.
@@ -69,6 +69,9 @@ one run with the old prompt and two with the new one. No figure was wrong in any
 | L&T Technology Services | 22 of 23 | 46 of 46 |
 | ICICI Bank | 20 of 25 | 41 of 50 |
 | Home First | 23 of 25 | 45 of 50 |
+
+The reports now in `examples/` are from the same day, model and prompt: ICICI Bank 21 of 25 and JSW Energy 22 of 24
+exact, none wrong.
 
 One JSW run can differ from the next by five figures, so compare five runs, not one. Reading the reports matters too:
 the scorer did not notice a wrong net debt figure in a sentence.

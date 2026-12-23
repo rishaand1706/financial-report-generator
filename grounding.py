@@ -504,6 +504,7 @@ _COMPANY_DATA = (("market_cap", "Market cap", r"market\s*cap"),
                  ("face_value", "Face value", r"face\s*value|par\s*value"))
 _PRICES = (("cmp", "CMP", r"\bcmp\b|(?:market|share|stock|closing)\s*price"),
            ("target_price", "Target price", r"target\s*price|price\s*target|\btp\b"))
+_LISTING_CODES = (("nse_code", "NSE code"), ("bse_code", "BSE code"), ("bloomberg_code", "Bloomberg code"))
 _DERIVED_COLUMN_RE = re.compile(r"yoy|qoq|growth|chg|change", re.I)
 _DERIVED_ROW_RE = re.compile(r"growth|(?<!interest )margin", re.I)
 _TOTAL_RE = re.compile(r"\b(?:total|consolidated|overall|group)\b", re.I)
@@ -936,6 +937,22 @@ class Grounder:
                 if not all(any(s.page in pages for s in self.source.find(f, loose=not f.kind)) for f in figures):
                     self._report(name, cell, None)
                     fields[key] = None
+        self._check_listing_codes()
+
+    def _check_listing_codes(self) -> None:
+        """Keep a code only if the document prints it: the model makes up Bloomberg codes. The NSE
+        series goes, because Yahoo Finance knows "JSWENERGY" but not "JSWENERGY-EQ"."""
+        company = self.data.get("company")
+        for key, name in _LISTING_CODES if isinstance(company, dict) else ():
+            if _is_missing(company.get(key)):
+                continue
+            code = re.sub(r"\s*-\s*EQ$", "", str(company[key]).strip().upper())
+            printed = r"\s+".join(re.escape(part) for part in code.split())
+            if self.source.pages_with(rf"(?-i:(?<!\w){printed}(?!\w))"):
+                company[key] = code
+            else:
+                self.checks.add(name, str(company[key]), None, NOT_IN_SOURCE)       # not a figure: not counted
+                company[key] = None
 
     def _drop_unstated_basis(self) -> None:
         """Strip "Consolidated" or "Standalone" from titles when the document never says it."""

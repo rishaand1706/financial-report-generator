@@ -39,6 +39,20 @@ regressions.
 
 ## Changelog (most recent first)
 
+- **Example reports regenerated, listing codes checked** (2026-12-23, `examples/regenerate`; 568 tests):
+  - `Grounder._check_listing_codes` drops an NSE, BSE or Bloomberg code that the document does not print. The prompt from
+    #4 made the model invent "JSWE IN" in four JSW runs of five; the old prompt never did. The code is listed under Data
+    Verification but not counted as a figure.
+  - It also cuts the NSE series: Yahoo knows "JSWENERGY", not "JSWENERGY-EQ", so those reports had no market data.
+  - Where the deck prints no NSE code (ICICI, Home First), Yahoo is now searched by name. The search writes "Ltd." as
+    "Limited", without which "Home First Finance Company India Ltd." finds nothing and "Infosys Ltd" finds HCL Infosystems.
+  - Examples: made from the decks with `generate_report.py`, not edited by hand. JSW is the second of two runs with this
+    code; the first had one chart, with a margin in % beside amounts in crore. ICICI was made just before the code
+    check, so it still shows a BSE code that its deck does not print.
+  - The README screenshots are pages 1 and 2 of the ICICI example at 150 dpi.
+  - The page-4 tests used to rely on the examples having no page 4; they now remove those sections themselves.
+  - Known fault: `charts.build_comparison_panel` can put a "Margin (%)" row next to money amounts.
+
 - **Prompt: drivers and debt, measured live** (2026-12-23, `prompt/drivers-and-debt`; 559 tests):
   - First runs with a live key (gemini-3.5-flash-lite, low effort). Results are in `benchmark/README.md`.
   - The prompt names what drove growth, acquisitions included, and puts net debt first among the risks. The model
@@ -103,7 +117,7 @@ regressions.
     checked for the figure and its unit, not for its line item or period.
   - **Not verified:** no LLM access here, so the effect of the new page text and prompt on the model's own
     answers is unmeasured. `benchmark/README.md` has the commands for a live before and after. The reports in
-    `examples/` predate all this and contain wrong figures (JSW above all); regenerate them with a live key.
+    `examples/` predated all this and contained wrong figures; regenerated on 2026-12-23, see above.
 
 - **Gemini by default, Groq as fallback; PDF text safe for any model** (2026-10-15, `main`; 159 tests, coverage 86%):
   - Why: Groq retired `llama-3.3-70b-versatile` on 2026-08-16 (`model_not_found`). Its suggested

@@ -1,39 +1,40 @@
 {
   "company": {
-    "name": "JSW Energy",
-    "sector": "Energy",
+    "name": "JSW Energy Limited",
+    "sector": "Power / Utilities",
     "rating": null,
     "rating_rationale": null,
     "target_price": null,
-    "cmp": null,
+    "cmp": 484.75,
     "return_pct": null,
-    "stock_type": null,
+    "stock_type": "Large Cap",
     "bloomberg_code": null,
-    "nse_code": null,
-    "bse_code": null,
-    "time_frame": null,
+    "nse_code": "JSWENERGY",
+    "bse_code": "533148",
+    "time_frame": "12 Months",
     "report_period": "Q2FY26 Result Update",
-    "headline": "JSW Energy Q2FY26 Results",
-    "description": "JSW Energy is a leading Indian energy company with a diversified portfolio of thermal and renewable power plants. The company has reported strong financial results for Q2FY26, driven by increased revenue and EBITDA from its thermal and renewable segments.",
-    "currency_unit": "Rs. Cr"
+    "headline": "JSW Energy Q2FY26: EBITDA Surges 67% YoY on RE Growth",
+    "description": "JSW Energy Limited is one of India's leading private sector power producers with a diversified portfolio spanning thermal, hydro, wind, and solar generation. Part of the O.P. Jindal Group, the company is rapidly expanding its capacity toward a target of 30 GW by 2030.",
+    "currency_unit": "Rs. cr",
+    "market_data_source": "Yahoo Finance"
   },
   "summary_bullets": [
-    "Total Revenue increased 55% YoY to Rs. 5,361 Cr",
-    "EBITDA surged by 67% YoY to Rs. 3,180 Cr",
-    "Reported PAT declined by 17% YoY to Rs. 705 Cr",
-    "Cash PAT grew by 27% YoY to Rs. 1,512 Cr",
-    "Net Generation up 52% YoY to 14.9 BUs"
+    "Total Revenue for Q2FY26 grew by 55% YoY to \u20b95,361 Cr.",
+    "Reported EBITDA surged 67% YoY to \u20b93,180 Cr, driven by organic renewable capacity additions and contributions from Mahanadi and O2 Power.",
+    "Reported PAT for the quarter declined by 17% YoY to \u20b9705 Cr, while Cash PAT increased by 27% YoY to \u20b91,512 Cr.",
+    "Net Generation increased by 52% YoY to 14.9 BUs, with renewable generation up 42% YoY and thermal up 62% YoY.",
+    "Installed operational capacity reached 13.2 GW, with a total locked-in capacity of 30.5 GW."
   ],
-  "outlook_valuation": "The company's strong financial performance in Q2FY26 is expected to continue, driven by the growth in its thermal and renewable segments. The company's focus on increasing its renewable capacity and reducing its carbon footprint is expected to drive long-term growth. However, the company's valuation multiples need to be assessed in light of the current market conditions and the sector's outlook.",
+  "outlook_valuation": "JSW Energy's performance in Q2FY26 was propelled by robust organic renewable capacity additions, alongside contributions from newly integrated assets like Mahanadi and O2 Power. Total revenue and EBITDA experienced sharp YoY expansions, underpinned by strong generation volumes across both thermal and renewable segments. The company maintains a healthy balance sheet with a Net Debt to Equity ratio of 2.1x and robust cash flow generation, supporting its aggressive expansion roadmap toward its 2030 targets of 30 GW generation capacity and 40 GWh energy storage.",
   "company_data": {
-    "market_cap": null,
-    "week52_high_low": null,
-    "enterprise_value": null,
-    "outstanding_shares": null,
-    "free_float_pct": null,
-    "dividend_yield_pct": null,
-    "avg_volume": null,
-    "beta": null,
+    "market_cap": "\u20b988,855 cr",
+    "week52_high_low": "\u20b9617 / \u20b9428",
+    "enterprise_value": "\u20b91,64,780 cr",
+    "outstanding_shares": "183.3 cr",
+    "free_float_pct": "33.4%",
+    "dividend_yield_pct": "0.40%",
+    "avg_volume": "23,78,996",
+    "beta": "0.22",
     "face_value": null
   },
   "shareholding": {
@@ -63,13 +64,13 @@
     ]
   },
   "quarterly_financials": {
-    "title": "Quarterly Financials Consolidated",
+    "title": "Consolidated Quarterly Financials",
     "columns": [
       "Q2FY26",
       "Q2FY25",
       "YoY Growth (%)",
-      "Q1FY26",
-      "QoQ Growth (%)"
+      "H1FY26",
+      "H1FY25"
     ],
     "rows": [
       {
@@ -77,9 +78,9 @@
         "values": [
           "5,361",
           "3,459",
-          "55",
-          "5,000",
-          "7"
+          "55.0",
+          "10,772",
+          "6,502"
         ]
       },
       {
@@ -87,59 +88,92 @@
         "values": [
           "3,180",
           "1,907",
-          "67",
-          "3,057",
-          "4"
+          "67.0",
+          "6,237",
+          "3,488"
         ]
       },
       {
-        "label": "PAT",
+        "label": "EBITDA Margin (%)",
+        "values": [
+          "59%",
+          "55%",
+          null,
+          "58%",
+          "54%"
+        ]
+      },
+      {
+        "label": "Profit After Tax",
         "values": [
           "705",
           "853",
-          "-17",
-          "807",
-          "-12"
+          "-17.3",
+          "1,448",
+          "1,375"
+        ]
+      },
+      {
+        "label": "Cash Profit After Tax",
+        "values": [
+          "1,512",
+          "1,190",
+          "27.1",
+          "3,090",
+          "2,148"
+        ]
+      },
+      {
+        "label": "Diluted EPS (\u20b9)",
+        "values": [
+          "4.04",
+          "4.89",
+          "-17.4",
+          "8.29",
+          "7.88"
         ]
       }
     ]
   },
   "annual_summary": {
-    "columns": [
-      "FY25",
-      "FY26E"
-    ],
-    "rows": [
-      {
-        "label": "Total Revenue",
-        "values": [
-          "21,404",
-          "28,432"
-        ]
-      },
-      {
-        "label": "EBITDA",
-        "values": [
-          "10,772",
-          "14,938"
-        ]
-      },
-      {
-        "label": "PAT",
-        "values": [
-          "2,723",
-          "3,399"
-        ]
-      }
-    ]
+    "columns": [],
+    "rows": []
   },
   "key_highlights": [
-    "Added 443 MW of capacity in Q2FY26, comprising 240 MW Kutehr HEP and 203 MW organic RE capacity",
-    "Net Generation up 52% YoY to 14.9 BUs, driven by organic wind capacity addition and contribution from O2 Power and Mahanadi plant",
-    "RE generation up 42% YoY to 7.1 BUs, driven by organic wind capacity additions and O2 Power",
-    "Thermal generation up 62% YoY to 7.8 BUs, driven by contribution from Mahanadi plant and Utkal Unit-II",
-    "Short Term generation increased 44% YoY to 1.5 BUs, driven by generation from Utkal Unit-II and incremental open capacity at Mahanadi plant"
+    "Net generation increased 52% YoY to 14.9 BUs, driven by organic wind capacity additions, O2 Power, Mahanadi plant, and Utkal Unit-II.",
+    "RE generation grew 42% YoY to 7.1 BUs, while thermal generation rose 62% YoY to 7.8 BUs.",
+    "Reported EBITDA grew 67% YoY to \u20b93,180 Cr, backed by renewable additions and thermal contributions.",
+    "Completed strategic acquisition of KSK Water Infrastructure, securing Mahanadi plant's water resource security.",
+    "Net Debt to Equity stood at 2.1x, with Net Debt to Proforma Steady-state EBITDA (excl. CWIP) at 4.8x and cash & cash equivalents at \u20b96,181 Cr.",
+    "Installed capacity reached 13.2 GW, with 443 MW of organic renewable capacity added during the quarter."
   ],
+  "investment_positives": [
+    "Strong asset expansion roadmap targeting 30 GW capacity and 40 GWh energy storage by 2030.",
+    "Robust cash generation with Cash PAT growing 27% YoY to \u20b91,512 Cr in Q2FY26.",
+    "Diversified generation portfolio with a rapidly growing share of high-margin renewable assets.",
+    "Healthy balance sheet with comfortable leverage metrics and manageable DSO receivables of 64 days."
+  ],
+  "investment_risks": [
+    "Net Debt to Proforma Steady-state EBITDA (excl. CWIP) at 4.8x reflects significant capital deployment in under-construction projects.",
+    "Execution and tariff adoption risks associated with large-scale under-construction renewable and transmission pipeline projects.",
+    "Exposure to merchant power price volatility and regulatory changes in the power sector."
+  ],
+  "valuation_multiples": {
+    "columns": [],
+    "rows": []
+  },
+  "peer_comparison": {
+    "note": "Only fill if the document names comparable peers/competitors with metrics. Otherwise leave rows [].",
+    "columns": [
+      "Company",
+      "M-Cap",
+      "P/E (x)",
+      "P/B (x)",
+      "ROE (%)",
+      "Div Yld (%)"
+    ],
+    "rows": []
+  },
   "estimate_changes": {
     "available": false,
     "columns": [],
@@ -148,98 +182,105 @@
   "charts": {
     "quarter_labels": [
       "Q2FY25",
-      "Q3FY25",
-      "Q4FY25",
-      "Q1FY26"
+      "Q2FY26"
     ],
     "revenue": [
-      3419,
-      4198,
-      5217,
-      6000
+      3459,
+      5361
     ],
     "revenue_growth_pct": [
-      10,
-      15,
-      20,
-      25
+      null,
+      55.0
     ],
     "ebitda": [
       1907,
-      2200,
-      2800,
-      3500
+      3180
     ],
     "ebitda_margin_pct": [
-      55.8,
-      52.4,
-      53.7,
-      58.3
+      55.0,
+      59.0
     ],
     "pat": [
       853,
-      1000,
-      1200,
-      1500
+      705
     ],
     "pat_margin_pct": [
-      25,
-      23.8,
-      23.0,
-      25.0
+      24.7,
+      13.2
     ],
     "segment_labels": [
       "Thermal",
-      "Renewable"
+      "Renewables"
     ],
     "segment_values": [
-      70,
-      30
+      5658,
+      7553
     ],
-    "segment_title": "Segment-wise Revenue"
+    "segment_title": "Installed Capacity Mix (MW)"
   },
   "financial_statements": {
-    "note": "The financial statements are based on the company's consolidated results",
+    "note": "Use the statement structure natural to the company (bank vs industrial vs services).",
     "profit_loss": {
       "title": "Profit & Loss",
       "columns": [
         "Q2FY26",
-        "Q2FY25"
+        "Q2FY25",
+        "H1FY26",
+        "H1FY25"
       ],
       "rows": [
         {
           "label": "Total Revenue",
           "values": [
             "5,361",
-            "3,459"
+            "3,459",
+            "10,772",
+            "6,502"
           ]
         },
         {
           "label": "EBITDA",
           "values": [
             "3,180",
-            "1,907"
+            "1,907",
+            "6,237",
+            "3,488"
           ]
         },
         {
           "label": "Depreciation",
           "values": [
             "809",
-            "392"
+            "392",
+            "1,548",
+            "767"
           ]
         },
         {
           "label": "Finance Cost",
           "values": [
             "1,418",
-            "518"
+            "518",
+            "2,723",
+            "1,029"
           ]
         },
         {
-          "label": "PAT",
+          "label": "Profit Before Tax",
+          "values": [
+            "954",
+            "997",
+            "1,966",
+            "1,691"
+          ]
+        },
+        {
+          "label": "Profit After Tax",
           "values": [
             "705",
-            "853"
+            "853",
+            "1,448",
+            "1,375"
           ]
         }
       ]
@@ -247,68 +288,50 @@
     "balance_sheet": {
       "title": "Balance Sheet",
       "columns": [
-        "Mar-25",
         "Sep-25"
       ],
       "rows": [
         {
-          "label": "Net Worth",
+          "label": "Net Debt",
           "values": [
-            "21,378",
-            "22,031"
+            "61,960"
           ]
         },
         {
-          "label": "Net Debt",
+          "label": "Net Worth",
           "values": [
-            "26,448",
-            "27,738"
+            null
           ]
         }
       ]
     },
     "cashflow": {
       "title": "Cashflow",
-      "columns": [
-        "Q2FY26",
-        "Q2FY25"
-      ],
-      "rows": [
-        {
-          "label": "Cash PAT",
-          "values": [
-            "1,512",
-            "1,190"
-          ]
-        },
-        {
-          "label": "Capex",
-          "values": [
-            "1,000",
-            "800"
-          ]
-        }
-      ]
+      "columns": [],
+      "rows": []
     },
     "ratios": {
       "title": "Ratios",
       "columns": [
-        "Q2FY26",
-        "Q2FY25"
+        "Q2FY26"
       ],
       "rows": [
         {
           "label": "EBITDA Margin (%)",
           "values": [
-            "59",
-            "55"
+            "59%"
           ]
         },
         {
-          "label": "PAT Margin (%)",
+          "label": "Net Debt to Equity (x)",
           "values": [
-            "13",
-            "15"
+            "2.1x"
+          ]
+        },
+        {
+          "label": "Net Debt to Proforma EBITDA (excl. CWIP) (x)",
+          "values": [
+            "4.8x"
           ]
         }
       ]
@@ -316,21 +339,28 @@
   },
   "validation": {
     "counts": {
-      "ok": 7,
-      "corrected": 7
+      "not in source": 1,
+      "wrong line item": 1,
+      "ok": 14
     },
-    "total": 14,
+    "total": 16,
     "items": [
+      {
+        "check": "Bloomberg code",
+        "reported": "JSWE IN",
+        "computed": "\u2014",
+        "status": "not in source"
+      },
+      {
+        "check": "Balance Sheet: Net Worth, Sep-25",
+        "reported": "22,031",
+        "computed": "may be the adjusted figure",
+        "status": "wrong line item"
+      },
       {
         "check": "Total Revenue \u2014 YoY Growth (%)",
         "reported": "55.0",
         "computed": "55.0",
-        "status": "ok"
-      },
-      {
-        "check": "Total Revenue \u2014 QoQ Growth (%)",
-        "reported": "7.0",
-        "computed": "7.2",
         "status": "ok"
       },
       {
@@ -340,115 +370,93 @@
         "status": "ok"
       },
       {
-        "check": "EBITDA \u2014 QoQ Growth (%)",
-        "reported": "4.0",
-        "computed": "4.0",
-        "status": "ok"
-      },
-      {
-        "check": "PAT \u2014 YoY Growth (%)",
-        "reported": "-17.0",
+        "check": "Profit After Tax \u2014 YoY Growth (%)",
+        "reported": "-17.3",
         "computed": "-17.4",
         "status": "ok"
       },
       {
-        "check": "PAT \u2014 QoQ Growth (%)",
-        "reported": "-12.0",
-        "computed": "-12.6",
+        "check": "Cash Profit After Tax \u2014 YoY Growth (%)",
+        "reported": "27.1",
+        "computed": "27.1",
+        "status": "ok"
+      },
+      {
+        "check": "Diluted EPS (\u20b9) \u2014 YoY Growth (%)",
+        "reported": "-17.4",
+        "computed": "-17.4",
+        "status": "ok"
+      },
+      {
+        "check": "EBITDA margin \u2014 Q2FY26",
+        "reported": "59.0",
+        "computed": "59.3",
+        "status": "ok"
+      },
+      {
+        "check": "EBITDA margin \u2014 Q2FY25",
+        "reported": "55.0",
+        "computed": "55.1",
+        "status": "ok"
+      },
+      {
+        "check": "EBITDA margin \u2014 H1FY26",
+        "reported": "58.0",
+        "computed": "57.9",
+        "status": "ok"
+      },
+      {
+        "check": "EBITDA margin \u2014 H1FY25",
+        "reported": "54.0",
+        "computed": "53.6",
+        "status": "ok"
+      },
+      {
+        "check": "Ratios EBITDA margin \u2014 Q2FY26",
+        "reported": "59.0",
+        "computed": "59.3",
         "status": "ok"
       },
       {
         "check": "EBITDA margin Q2FY25",
         "reported": "55.0",
-        "computed": "55.8",
-        "status": "corrected"
-      },
-      {
-        "check": "EBITDA margin Q3FY25",
-        "reported": "58.0",
-        "computed": "52.4",
-        "status": "corrected"
-      },
-      {
-        "check": "EBITDA margin Q4FY25",
-        "reported": "60.0",
-        "computed": "53.7",
-        "status": "corrected"
-      },
-      {
-        "check": "EBITDA margin Q1FY26",
-        "reported": "62.0",
-        "computed": "58.3",
-        "status": "corrected"
-      },
-      {
-        "check": "PAT margin Q2FY25",
-        "reported": "25.0",
-        "computed": "24.9",
+        "computed": "55.1",
         "status": "ok"
       },
       {
-        "check": "PAT margin Q3FY25",
-        "reported": "28.0",
-        "computed": "23.8",
-        "status": "corrected"
+        "check": "EBITDA margin Q2FY26",
+        "reported": "59.0",
+        "computed": "59.3",
+        "status": "ok"
       },
       {
-        "check": "PAT margin Q4FY25",
-        "reported": "30.0",
-        "computed": "23.0",
-        "status": "corrected"
+        "check": "PAT margin Q2FY25",
+        "reported": "24.7",
+        "computed": "24.7",
+        "status": "ok"
       },
       {
-        "check": "PAT margin Q1FY26",
-        "reported": "32.0",
-        "computed": "25.0",
-        "status": "corrected"
+        "check": "PAT margin Q2FY26",
+        "reported": "13.2",
+        "computed": "13.2",
+        "status": "ok"
       }
     ],
     "flagged": [
       {
-        "check": "EBITDA margin Q2FY25",
-        "reported": "55.0",
-        "computed": "55.8",
-        "status": "corrected"
+        "check": "Bloomberg code",
+        "reported": "JSWE IN",
+        "computed": "\u2014",
+        "status": "not in source"
       },
       {
-        "check": "EBITDA margin Q3FY25",
-        "reported": "58.0",
-        "computed": "52.4",
-        "status": "corrected"
-      },
-      {
-        "check": "EBITDA margin Q4FY25",
-        "reported": "60.0",
-        "computed": "53.7",
-        "status": "corrected"
-      },
-      {
-        "check": "EBITDA margin Q1FY26",
-        "reported": "62.0",
-        "computed": "58.3",
-        "status": "corrected"
-      },
-      {
-        "check": "PAT margin Q3FY25",
-        "reported": "28.0",
-        "computed": "23.8",
-        "status": "corrected"
-      },
-      {
-        "check": "PAT margin Q4FY25",
-        "reported": "30.0",
-        "computed": "23.0",
-        "status": "corrected"
-      },
-      {
-        "check": "PAT margin Q1FY26",
-        "reported": "32.0",
-        "computed": "25.0",
-        "status": "corrected"
+        "check": "Balance Sheet: Net Worth, Sep-25",
+        "reported": "22,031",
+        "computed": "may be the adjusted figure",
+        "status": "wrong line item"
       }
-    ]
+    ],
+    "figures_checked": 109,
+    "figures_removed": 1
   }
 }

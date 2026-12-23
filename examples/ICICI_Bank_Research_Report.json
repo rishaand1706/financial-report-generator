@@ -1,83 +1,45 @@
 {
   "company": {
-    "name": "ICICI Bank",
-    "sector": "Banking",
+    "name": "ICICI Bank Limited",
+    "sector": "Banking & Financial Services",
     "rating": null,
     "rating_rationale": null,
     "target_price": null,
-    "cmp": null,
+    "cmp": 1632.1,
     "return_pct": null,
     "stock_type": "Large Cap",
     "bloomberg_code": null,
-    "nse_code": null,
-    "bse_code": null,
-    "time_frame": null,
+    "nse_code": "ICICIBANK",
+    "bse_code": "532174",
+    "time_frame": "12 Months",
     "report_period": "Q2FY26 Result Update",
-    "headline": "ICICI Bank Q2FY26",
-    "description": "ICICI Bank is a leading private sector bank in India. The bank offers a wide range of banking products and financial services to its customers. It has a strong presence in the country with a large network of branches and ATMs.",
-    "currency_unit": "Rs. billion"
+    "headline": "ICICI Bank Q2FY26: PAT Grows 5.2% YoY to \u20b9123.59 bn",
+    "description": "ICICI Bank Limited is a leading private sector bank in India offering a diversified portfolio of banking, financial, and insurance services across retail, corporate, and rural segments. The Bank operates through an extensive network of branches and digital platforms, supported by key subsidiaries in life insurance, general insurance, and asset management.",
+    "currency_unit": "Rs. bn",
+    "market_data_source": "Yahoo Finance"
   },
   "summary_bullets": [
-    "Net interest income grew 8.6% YoY to Rs. 261.63 bn in Q2FY26",
-    "Non-interest income grew 5.1% YoY to Rs. 279.66 bn",
-    "Core operating profit grew 0.5% YoY to Rs. 199.74 bn",
-    "Provisions declined 34.2% YoY to Rs. 9.10 bn",
-    "Profit after tax grew 3.2% YoY to Rs. 133.57 bn"
+    "Profit after tax grew by 5.2% y-o-y to \u20b9123.59 bn in Q2-2026.",
+    "Core operating profit increased by 6.5% y-o-y to \u20b9170.78 bn in Q2-2026.",
+    "Net interest income grew by 7.4% y-o-y to \u20b9215.29 bn in Q2-2026.",
+    "Domestic loans grew by 10.6% y-o-y and 3.3% q-o-q as of September 30, 2025.",
+    "Net NPA ratio improved to 0.39% at September 30, 2025, compared to 0.41% at June 30, 2025."
   ],
-  "outlook_valuation": "ICICI Bank delivered a steady quarter with healthy net-interest and fee income, lower provisions and best-in-class asset quality (GNPA 1.58%, PCR 75%). Margins held near 4.3% despite rate normalisation, and a 17% capital adequacy ratio leaves ample room for growth. Return ratios remain sector-leading, supporting a premium valuation.",
+  "outlook_valuation": "The period was driven by healthy growth in domestic advances, particularly in the business banking and retail portfolios, alongside steady deposit mobilization. Core operating income expanded supported by robust fee income and net interest income performance. Asset quality remained stable with lower provisions and improved net NPA ratios, while strong capital adequacy buffers position the Bank well for sustainable growth.",
   "company_data": {
-    "market_cap": null,
-    "week52_high_low": null,
-    "enterprise_value": null,
-    "outstanding_shares": null,
-    "free_float_pct": null,
-    "dividend_yield_pct": null,
-    "avg_volume": null,
-    "beta": null,
+    "market_cap": "\u20b911,73,030 cr",
+    "week52_high_low": "\u20b91,685 / \u20b91,188",
+    "enterprise_value": "\u20b912,02,937 cr",
+    "outstanding_shares": "718.7 cr",
+    "free_float_pct": "99.5%",
+    "dividend_yield_pct": "0.74%",
+    "avg_volume": "1,38,54,456",
+    "beta": "0.16",
     "face_value": null
   },
   "shareholding": {
-    "period_labels": [
-      "Q4FY25",
-      "Q2FY26"
-    ],
-    "rows": [
-      {
-        "category": "Promoters",
-        "values": [
-          "null",
-          "null"
-        ]
-      },
-      {
-        "category": "FIIs",
-        "values": [
-          "null",
-          "null"
-        ]
-      },
-      {
-        "category": "MFs/Institutions",
-        "values": [
-          "null",
-          "null"
-        ]
-      },
-      {
-        "category": "Public",
-        "values": [
-          "null",
-          "null"
-        ]
-      },
-      {
-        "category": "Others",
-        "values": [
-          "null",
-          "null"
-        ]
-      }
-    ]
+    "period_labels": [],
+    "rows": []
   },
   "price_performance": {
     "periods": [
@@ -86,106 +48,163 @@
       "1 Year"
     ],
     "absolute": [
-      "null",
-      "null",
-      "null"
+      null,
+      null,
+      null
     ],
     "benchmark": [
-      "null",
-      "null",
-      "null"
+      null,
+      null,
+      null
     ],
     "relative": [
-      "null",
-      "null",
-      "null"
+      null,
+      null,
+      null
     ]
   },
   "quarterly_financials": {
-    "title": "Quarterly Financials Consolidated",
+    "title": "Standalone Quarterly Financials",
     "columns": [
-      "Q2FY25",
-      "Q2FY26",
+      "Q2-2025",
+      "Q1-2026",
+      "Q2-2026",
       "YoY Growth (%)"
     ],
     "rows": [
       {
-        "label": "Net Interest Income",
+        "label": "Net interest income",
         "values": [
-          "241.00",
-          "261.63",
-          "8.6"
+          "200.48",
+          "216.35",
+          "215.29",
+          "7.4%"
         ]
       },
       {
         "label": "Non-interest income",
         "values": [
-          "266.17",
-          "279.66",
-          "5.1"
+          "64.96",
+          "72.64",
+          "73.56",
+          "13.2%"
         ]
       },
       {
-        "label": "Operating Profit",
+        "label": "Core operating profit",
         "values": [
-          "198.78",
-          "199.74",
-          "0.5"
+          "160.43",
+          "175.05",
+          "170.78",
+          "6.5%"
+        ]
+      },
+      {
+        "label": "Provisions",
+        "values": [
+          "12.33",
+          "18.15",
+          "9.14",
+          "-25.9%"
         ]
       },
       {
         "label": "Profit after tax",
         "values": [
-          "129.48",
-          "133.57",
-          "3.2"
+          "117.46",
+          "127.68",
+          "123.59",
+          "5.2%"
         ]
       }
     ]
   },
   "annual_summary": {
     "columns": [
-      "FY25",
-      "FY26E"
+      "FY2025"
     ],
     "rows": [
       {
-        "label": "Net Interest Income",
+        "label": "Net interest income",
         "values": [
-          "973.04",
-          "null"
+          "811.65"
         ]
       },
       {
-        "label": "Non-interest income",
+        "label": "Core operating profit",
         "values": [
-          "1,082.55",
-          "null"
+          "653.96"
         ]
       },
       {
-        "label": "Operating Profit",
+        "label": "Profit before tax",
         "values": [
-          "777.59",
-          "null"
+          "626.16"
         ]
       },
       {
         "label": "Profit after tax",
         "values": [
-          "510.29",
-          "null"
+          "472.27"
         ]
       }
     ]
   },
   "key_highlights": [
-    "Retail portfolio grew 6.6% YoY to Rs. 7,393.84 bn; total advances up 10.3% YoY",
-    "Domestic corporate book grew 3.5% YoY to Rs. 2,784.44 bn",
-    "Net interest margin stable at 4.32%; cost-to-income 38.6%",
-    "Return on average assets 2.40%; return on equity 17.9%",
-    "Total capital adequacy ratio at 17.00% (CET-1 16.35%)"
+    "Profit after tax grew by 5.2% y-o-y to \u20b9123.59 bn in Q2-2026 driven by core earnings expansion.",
+    "Core operating profit increased by 6.5% y-o-y to \u20b9170.78 bn in Q2-2026.",
+    "Domestic loans grew by 10.6% y-o-y and 3.3% q-o-q, led by a 24.8% y-o-y growth in the business banking portfolio.",
+    "Average deposits increased by 9.1% y-o-y to \u20b915,574.49 bn in Q2-2026.",
+    "Net NPA ratio improved to 0.39% at September 30, 2025, from 0.41% at June 30, 2025.",
+    "Common Equity Tier 1 ratio was robust at 16.35% including H1-2026 profits."
   ],
+  "investment_positives": [
+    "Granular and well-diversified loan book with retail and business banking driving growth.",
+    "Stable asset quality reflected in low net NPA ratio of 0.39% and strong provision coverage ratio of 75.0%.",
+    "Strong capital position with a CET1 ratio of 16.35% supporting credit expansion.",
+    "Consistent contribution from key subsidiaries across insurance and asset management."
+  ],
+  "investment_risks": [
+    "Potential pressures on cost of deposits and net interest margins amid liquidity conditions.",
+    "Credit growth moderation risks in unsecured retail segments like personal loans and credit cards."
+  ],
+  "valuation_multiples": {
+    "columns": [
+      "FY2025"
+    ],
+    "rows": [
+      {
+        "label": "Weighted average EPS (\u20b9)",
+        "values": [
+          "67.0"
+        ]
+      },
+      {
+        "label": "Book value (\u20b9)",
+        "values": [
+          "410.1"
+        ]
+      },
+      {
+        "label": "Standalone return on equity (%)",
+        "values": [
+          "17.9"
+        ]
+      }
+    ]
+  },
+  "peer_comparison": {
+    "note": "Only fill if the document names comparable peers/competitors with metrics. Otherwise leave rows [].",
+    "columns": [
+      "Company",
+      "M-Cap",
+      "P/E (x)",
+      "P/B (x)",
+      "ROE (%)",
+      "Div Yld (%)"
+    ],
+    "rows": []
+  },
   "estimate_changes": {
     "available": false,
     "columns": [],
@@ -193,46 +212,31 @@
   },
   "charts": {
     "quarter_labels": [
-      "Q3FY25",
-      "Q4FY25",
-      "Q1FY26",
-      "Q2FY26"
+      "Q2-2025",
+      "Q1-2026",
+      "Q2-2026"
     ],
     "revenue": [
-      null,
-      null,
-      null,
-      null
+      265.44,
+      288.99,
+      288.85
     ],
     "revenue_growth_pct": [
       null,
       null,
-      null,
-      null
+      8.8
     ],
-    "ebitda": [
-      null,
-      null,
-      null,
-      null
-    ],
-    "ebitda_margin_pct": [
-      null,
-      null,
-      null,
-      null
-    ],
+    "ebitda": null,
+    "ebitda_margin_pct": null,
     "pat": [
-      null,
-      null,
-      null,
-      null
+      117.46,
+      127.68,
+      123.59
     ],
     "pat_margin_pct": [
-      null,
-      null,
-      null,
-      null
+      44.3,
+      44.2,
+      42.8
     ],
     "segment_labels": [
       "Retail",
@@ -241,63 +245,68 @@
       "Others"
     ],
     "segment_values": [
-      null,
-      null,
-      null,
-      null
+      63.18,
+      57.6,
+      41.42,
+      1.64
     ],
-    "segment_title": "Segment-wise Profit before tax"
+    "segment_title": "Unconsolidated Segment-wise PBT (Q2-2026)",
+    "segment_total": 163.84
   },
   "financial_statements": {
-    "note": "The financial statements are based on the Indian Accounting Standards (Ind AS).",
+    "note": "Standalone financial performance",
     "profit_loss": {
       "title": "Profit & Loss",
       "columns": [
-        "FY25",
-        "Q2FY25",
-        "H1FY25",
-        "Q1FY26",
-        "Q2FY26"
+        "FY2025",
+        "Q2-2025",
+        "Q1-2026",
+        "Q2-2026"
       ],
       "rows": [
         {
-          "label": "Net Interest Income",
+          "label": "Net interest income",
           "values": [
-            "973.04",
-            "241.00",
-            "475.60",
-            "259.90",
-            "261.63"
+            "811.65",
+            "200.48",
+            "216.35",
+            "215.29"
           ]
         },
         {
           "label": "Non-interest income",
           "values": [
-            "1,082.55",
-            "266.17",
-            "493.05",
-            "254.96",
-            "279.66"
+            "266.03",
+            "64.96",
+            "72.64",
+            "73.56"
           ]
         },
         {
-          "label": "Operating Profit",
+          "label": "Core operating profit",
           "values": [
-            "777.59",
-            "198.78",
-            "379.55",
-            "213.17",
-            "199.74"
+            "653.96",
+            "160.43",
+            "175.05",
+            "170.78"
+          ]
+        },
+        {
+          "label": "Provisions",
+          "values": [
+            "46.83",
+            "12.33",
+            "18.15",
+            "9.14"
           ]
         },
         {
           "label": "Profit after tax",
           "values": [
-            "510.29",
-            "129.48",
-            "246.44",
-            "135.58",
-            "133.57"
+            "472.27",
+            "117.46",
+            "127.68",
+            "123.59"
           ]
         }
       ]
@@ -311,23 +320,15 @@
       ],
       "rows": [
         {
-          "label": "Cash & bank balances",
+          "label": "Total deposits",
           "values": [
-            "1,367.99",
-            "1,645.98",
-            "1,366.81"
+            "14,977.61",
+            "16,085.17",
+            "16,128.25"
           ]
         },
         {
-          "label": "Investments",
-          "values": [
-            "4,790.98",
-            "5,077.07",
-            "4,995.92"
-          ]
-        },
-        {
-          "label": "Advances",
+          "label": "Total advances",
           "values": [
             "12,772.40",
             "13,641.57",
@@ -335,95 +336,36 @@
           ]
         },
         {
-          "label": "Fixed & other assets",
+          "label": "Total assets",
           "values": [
-            "837.21",
-            "873.77",
-            "915.42"
+            "19,768.58",
+            "21,238.39",
+            "21,362.71"
           ]
         }
       ]
     },
     "cashflow": {
       "title": "Cashflow",
-      "columns": [
-        "FY25",
-        "Q2FY25",
-        "H1FY25",
-        "Q1FY26",
-        "Q2FY26"
-      ],
-      "rows": [
-        {
-          "label": "Net interest income",
-          "values": [
-            "973.04",
-            "241.00",
-            "475.60",
-            "259.90",
-            "261.63"
-          ]
-        },
-        {
-          "label": "Non-interest income",
-          "values": [
-            "1,082.55",
-            "266.17",
-            "493.05",
-            "254.96",
-            "279.66"
-          ]
-        },
-        {
-          "label": "Operating Profit",
-          "values": [
-            "777.59",
-            "198.78",
-            "379.55",
-            "213.17",
-            "199.74"
-          ]
-        },
-        {
-          "label": "Profit after tax",
-          "values": [
-            "510.29",
-            "129.48",
-            "246.44",
-            "135.58",
-            "133.57"
-          ]
-        }
-      ]
+      "columns": [],
+      "rows": []
     },
     "ratios": {
       "title": "Ratios",
       "columns": [
-        "FY25",
-        "Q2FY25",
-        "H1FY25",
-        "Q1FY26",
-        "Q2FY26"
+        "FY2025",
+        "Q2-2025",
+        "Q1-2026",
+        "Q2-2026"
       ],
       "rows": [
         {
           "label": "Net interest margin",
           "values": [
             "4.32",
-            "4.272",
-            "4.31",
-            "4.342",
-            "4.302"
-          ]
-        },
-        {
-          "label": "Cost of deposits",
-          "values": [
-            "4.91",
-            "4.88",
-            "4.87",
-            "4.85",
-            "4.64"
+            "4.27",
+            "4.34",
+            "4.30"
           ]
         },
         {
@@ -431,7 +373,6 @@
           "values": [
             "38.6",
             "38.6",
-            "39.1",
             "37.8",
             "40.6"
           ]
@@ -441,9 +382,26 @@
           "values": [
             "2.40",
             "2.39",
-            "2.38",
             "2.44",
             "2.33"
+          ]
+        },
+        {
+          "label": "Standalone return on equity",
+          "values": [
+            "17.9",
+            "18.1",
+            "17.1",
+            "16.0"
+          ]
+        },
+        {
+          "label": "Net NPA ratio",
+          "values": [
+            null,
+            "0.42",
+            "0.41",
+            "0.39"
           ]
         }
       ]
@@ -451,35 +409,81 @@
   },
   "validation": {
     "counts": {
-      "ok": 4
+      "ok": 5,
+      "filled": 3
     },
-    "total": 4,
+    "total": 8,
     "items": [
       {
-        "check": "Net Interest Income — YoY Growth (%)",
-        "reported": "8.6",
-        "computed": "8.6",
+        "check": "Net interest income \u2014 YoY Growth (%)",
+        "reported": "7.4",
+        "computed": "7.4",
         "status": "ok"
       },
       {
-        "check": "Non-interest income — YoY Growth (%)",
-        "reported": "5.1",
-        "computed": "5.1",
+        "check": "Non-interest income \u2014 YoY Growth (%)",
+        "reported": "13.2",
+        "computed": "13.2",
         "status": "ok"
       },
       {
-        "check": "Operating Profit — YoY Growth (%)",
-        "reported": "0.5",
-        "computed": "0.5",
+        "check": "Core operating profit \u2014 YoY Growth (%)",
+        "reported": "6.5",
+        "computed": "6.5",
         "status": "ok"
       },
       {
-        "check": "Profit after tax — YoY Growth (%)",
-        "reported": "3.2",
-        "computed": "3.2",
+        "check": "Provisions \u2014 YoY Growth (%)",
+        "reported": "-25.9",
+        "computed": "-25.9",
         "status": "ok"
+      },
+      {
+        "check": "Profit after tax \u2014 YoY Growth (%)",
+        "reported": "5.2",
+        "computed": "5.2",
+        "status": "ok"
+      },
+      {
+        "check": "PAT margin Q2-2025",
+        "reported": "\u2014",
+        "computed": "44.3",
+        "status": "filled"
+      },
+      {
+        "check": "PAT margin Q1-2026",
+        "reported": "\u2014",
+        "computed": "44.2",
+        "status": "filled"
+      },
+      {
+        "check": "PAT margin Q2-2026",
+        "reported": "\u2014",
+        "computed": "42.8",
+        "status": "filled"
       }
     ],
-    "flagged": []
+    "flagged": [
+      {
+        "check": "PAT margin Q2-2025",
+        "reported": "\u2014",
+        "computed": "44.3",
+        "status": "filled"
+      },
+      {
+        "check": "PAT margin Q1-2026",
+        "reported": "\u2014",
+        "computed": "44.2",
+        "status": "filled"
+      },
+      {
+        "check": "PAT margin Q2-2026",
+        "reported": "\u2014",
+        "computed": "42.8",
+        "status": "filled"
+      }
+    ],
+    "figures_checked": 116,
+    "figures_removed": 0
   }
 }
