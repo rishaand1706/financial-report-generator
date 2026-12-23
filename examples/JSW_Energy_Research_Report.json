@@ -1,40 +1,40 @@
 {
   "company": {
-    "name": "JSW Energy",
-    "sector": "Power / Energy",
+    "name": "JSW Energy Limited",
+    "sector": "Power / Utilities",
     "rating": null,
     "rating_rationale": null,
     "target_price": null,
-    "cmp": null,
+    "cmp": 484.75,
     "return_pct": null,
     "stock_type": "Large Cap",
     "bloomberg_code": null,
-    "nse_code": "JSWENERGY-EQ",
+    "nse_code": "JSWENERGY",
     "bse_code": "533148",
-    "time_frame": null,
+    "time_frame": "12 Months",
     "report_period": "Q2FY26 Result Update",
     "headline": "JSW Energy Q2FY26: EBITDA Surges 67% YoY on RE Growth",
-    "description": "JSW Energy Limited is one of India's leading private sector power producers with a growing footprint across thermal, hydro, wind, and solar generation. Part of the O.P. Jindal Group, the company is aggressively expanding its locked-in capacity towards a target of 30 GW by 2030.",
+    "description": "JSW Energy Limited is one of India's leading private sector power producers with a diversified portfolio spanning thermal, hydro, wind, and solar generation. Part of the O.P. Jindal Group, the company is rapidly expanding its capacity toward a target of 30 GW by 2030.",
     "currency_unit": "Rs. cr",
     "market_data_source": "Yahoo Finance"
   },
   "summary_bullets": [
-    "Total revenue for Q2FY26 grew by 55% YoY to Rs. 5,361 crore, driven by organic renewable capacity additions and contributions from Mahanadi and O2 Power.",
-    "Reported EBITDA surged 67% YoY to Rs. 3,180 crore in Q2FY26, backed by solid operational performance across thermal and renewable segments.",
-    "Reported PAT for the quarter declined by 17% YoY to Rs. 705 crore, while Cash PAT increased by 27% YoY to Rs. 1,512 crore.",
-    "Net generation for the period rose by 52% YoY to 14.9 BUs, with renewable generation up 42% YoY and thermal generation up 62% YoY.",
-    "Installed operational capacity reached 13.2 GW, with total locked-in capacity standing at 30.5 GW."
+    "Total Revenue for Q2FY26 grew by 55% YoY to \u20b95,361 Cr.",
+    "Reported EBITDA surged 67% YoY to \u20b93,180 Cr, driven by organic renewable capacity additions and contributions from Mahanadi and O2 Power.",
+    "Reported PAT for the quarter declined by 17% YoY to \u20b9705 Cr, while Cash PAT increased by 27% YoY to \u20b91,512 Cr.",
+    "Net Generation increased by 52% YoY to 14.9 BUs, with renewable generation up 42% YoY and thermal up 62% YoY.",
+    "Installed operational capacity reached 13.2 GW, with a total locked-in capacity of 30.5 GW."
   ],
-  "outlook_valuation": "JSW Energy delivered a robust performance in Q2FY26, underpinned by strong capacity additions and stellar contributions from newly acquired assets like Mahanadi and O2 Power. Total revenues and EBITDA witnessed significant year-on-year expansion, supported by higher long-term and short-term power generation. The company maintains a healthy balance sheet with a net debt to equity ratio of 2.1x and robust cash flow generation, enabling it to pursue its ambitious growth trajectory towards 30 GW of generation capacity and 40 GWh of energy storage by 2030.",
+  "outlook_valuation": "JSW Energy's performance in Q2FY26 was propelled by robust organic renewable capacity additions, alongside contributions from newly integrated assets like Mahanadi and O2 Power. Total revenue and EBITDA experienced sharp YoY expansions, underpinned by strong generation volumes across both thermal and renewable segments. The company maintains a healthy balance sheet with a Net Debt to Equity ratio of 2.1x and robust cash flow generation, supporting its aggressive expansion roadmap toward its 2030 targets of 30 GW generation capacity and 40 GWh energy storage.",
   "company_data": {
-    "market_cap": null,
-    "week52_high_low": null,
-    "enterprise_value": null,
-    "outstanding_shares": null,
-    "free_float_pct": null,
-    "dividend_yield_pct": null,
-    "avg_volume": null,
-    "beta": null,
+    "market_cap": "\u20b988,855 cr",
+    "week52_high_low": "\u20b9617 / \u20b9428",
+    "enterprise_value": "\u20b91,64,780 cr",
+    "outstanding_shares": "183.3 cr",
+    "free_float_pct": "33.4%",
+    "dividend_yield_pct": "0.40%",
+    "avg_volume": "23,78,996",
+    "beta": "0.22",
     "face_value": null
   },
   "shareholding": {
@@ -96,11 +96,11 @@
       {
         "label": "EBITDA Margin (%)",
         "values": [
-          "59.3",
-          "55.1",
+          "59%",
+          "55%",
           null,
-          "57.9",
-          "53.6"
+          "58%",
+          "54%"
         ]
       },
       {
@@ -124,7 +124,7 @@
         ]
       },
       {
-        "label": "Diluted EPS (Rs)",
+        "label": "Diluted EPS (\u20b9)",
         "values": [
           "4.04",
           "4.89",
@@ -140,24 +140,23 @@
     "rows": []
   },
   "key_highlights": [
-    "Net Generation increased by 52% YoY to 14.9 BUs, driven by organic wind capacity additions, O2 Power, Mahanadi, and Utkal Unit-II.",
+    "Net generation increased 52% YoY to 14.9 BUs, driven by organic wind capacity additions, O2 Power, Mahanadi plant, and Utkal Unit-II.",
     "RE generation grew 42% YoY to 7.1 BUs, while thermal generation rose 62% YoY to 7.8 BUs.",
-    "Reported EBITDA increased 67% YoY to Rs. 3,180 Cr, and H1 FY26 EBITDA grew 79% YoY to Rs. 6,237 Cr.",
-    "Net Debt to Equity stood at 2.1x, with Net Debt to Proforma Steady-state EBITDA at 4.8x.",
-    "Trade receivables on DSO basis improved to 64 days, with cash and cash equivalents at Rs. 6,181 Cr.",
-    "Added 443 MW of organic renewable capacity during the quarter, bringing total installed capacity to 13.2 GW.",
-    "Completed strategic acquisition of KSK Water Infrastructure and signed definitive agreement to acquire 150 MW Tidong HEP from Statkraft."
+    "Reported EBITDA grew 67% YoY to \u20b93,180 Cr, backed by renewable additions and thermal contributions.",
+    "Completed strategic acquisition of KSK Water Infrastructure, securing Mahanadi plant's water resource security.",
+    "Net Debt to Equity stood at 2.1x, with Net Debt to Proforma Steady-state EBITDA (excl. CWIP) at 4.8x and cash & cash equivalents at \u20b96,181 Cr.",
+    "Installed capacity reached 13.2 GW, with 443 MW of organic renewable capacity added during the quarter."
   ],
   "investment_positives": [
-    "Rapid scaling of renewable portfolio with locked-in capacity path towards 30 GW by 2030.",
-    "Strong cash flow generation with Cash PAT reaching Rs. 4,717 crore on a TTM basis.",
-    "Healthy balance sheet with robust liquidity and conservative leverage ratios.",
-    "High proportion of capacity tied up under long-term power purchase agreements (PPAs)."
+    "Strong asset expansion roadmap targeting 30 GW capacity and 40 GWh energy storage by 2030.",
+    "Robust cash generation with Cash PAT growing 27% YoY to \u20b91,512 Cr in Q2FY26.",
+    "Diversified generation portfolio with a rapidly growing share of high-margin renewable assets.",
+    "Healthy balance sheet with comfortable leverage metrics and manageable DSO receivables of 64 days."
   ],
   "investment_risks": [
-    "Net debt to Proforma EBITDA at 4.8x and Net Debt to Equity at 2.1x reflect elevated leverage from ongoing aggressive expansion.",
-    "Execution and delay risks associated with massive under-construction and pipeline projects.",
-    "Vulnerability to merchant tariff volatility and fuel cost fluctuations."
+    "Net Debt to Proforma Steady-state EBITDA (excl. CWIP) at 4.8x reflects significant capital deployment in under-construction projects.",
+    "Execution and tariff adoption risks associated with large-scale under-construction renewable and transmission pipeline projects.",
+    "Exposure to merchant power price volatility and regulatory changes in the power sector."
   ],
   "valuation_multiples": {
     "columns": [],
@@ -217,7 +216,7 @@
       5658,
       7553
     ],
-    "segment_title": "Installed Capacity Breakdown (MW)"
+    "segment_title": "Installed Capacity Mix (MW)"
   },
   "financial_statements": {
     "note": "Use the statement structure natural to the company (bank vs industrial vs services).",
@@ -314,22 +313,25 @@
     "ratios": {
       "title": "Ratios",
       "columns": [
-        "Q2FY26",
-        "Q2FY25"
+        "Q2FY26"
       ],
       "rows": [
         {
           "label": "EBITDA Margin (%)",
           "values": [
-            "59.3",
-            "55.1"
+            "59%"
           ]
         },
         {
-          "label": "Net Debt to Equity",
+          "label": "Net Debt to Equity (x)",
           "values": [
-            "2.1x",
-            "0.9x"
+            "2.1x"
+          ]
+        },
+        {
+          "label": "Net Debt to Proforma EBITDA (excl. CWIP) (x)",
+          "values": [
+            "4.8x"
           ]
         }
       ]
@@ -337,11 +339,18 @@
   },
   "validation": {
     "counts": {
+      "not in source": 1,
       "wrong line item": 1,
-      "ok": 15
+      "ok": 14
     },
     "total": 16,
     "items": [
+      {
+        "check": "Bloomberg code",
+        "reported": "JSWE IN",
+        "computed": "\u2014",
+        "status": "not in source"
+      },
       {
         "check": "Balance Sheet: Net Worth, Sep-25",
         "reported": "22,031",
@@ -373,7 +382,7 @@
         "status": "ok"
       },
       {
-        "check": "Diluted EPS (Rs) \u2014 YoY Growth (%)",
+        "check": "Diluted EPS (\u20b9) \u2014 YoY Growth (%)",
         "reported": "-17.4",
         "computed": "-17.4",
         "status": "ok"
@@ -409,12 +418,6 @@
         "status": "ok"
       },
       {
-        "check": "Ratios EBITDA margin \u2014 Q2FY25",
-        "reported": "55.0",
-        "computed": "55.1",
-        "status": "ok"
-      },
-      {
         "check": "EBITDA margin Q2FY25",
         "reported": "55.0",
         "computed": "55.1",
@@ -434,12 +437,18 @@
       },
       {
         "check": "PAT margin Q2FY26",
-        "reported": "13.1",
+        "reported": "13.2",
         "computed": "13.2",
         "status": "ok"
       }
     ],
     "flagged": [
+      {
+        "check": "Bloomberg code",
+        "reported": "JSWE IN",
+        "computed": "\u2014",
+        "status": "not in source"
+      },
       {
         "check": "Balance Sheet: Net Worth, Sep-25",
         "reported": "22,031",
@@ -447,7 +456,7 @@
         "status": "wrong line item"
       }
     ],
-    "figures_checked": 112,
+    "figures_checked": 109,
     "figures_removed": 1
   }
 }

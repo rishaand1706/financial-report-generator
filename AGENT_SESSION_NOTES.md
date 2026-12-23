@@ -39,14 +39,19 @@ regressions.
 
 ## Changelog (most recent first)
 
-- **Example reports regenerated** (2026-12-23, `examples/regenerate`; 561 tests):
-  - Both made from the decks with `generate_report.py` and not edited by hand. ICICI is the first run. JSW is the third:
-    the first printed a Bloomberg code that is not in the deck, the second had "[not in source]" in its outlook.
-  - The README screenshots are pages 1 and 2 of the new ICICI report at 150 dpi.
+- **Example reports regenerated, listing codes checked** (2026-12-23, `examples/regenerate`; 568 tests):
+  - `Grounder._check_listing_codes` drops an NSE, BSE or Bloomberg code that the document does not print. The prompt from
+    #4 made the model invent "JSWE IN" in four JSW runs of five; the old prompt never did. The code is listed under Data
+    Verification but not counted as a figure.
+  - It also cuts the NSE series: Yahoo knows "JSWENERGY", not "JSWENERGY-EQ", so those reports had no market data.
+  - Where the deck prints no NSE code (ICICI, Home First), Yahoo is now searched by name. The search writes "Ltd." as
+    "Limited", without which "Home First Finance Company India Ltd." finds nothing and "Infosys Ltd" finds HCL Infosystems.
+  - Examples: made from the decks with `generate_report.py`, not edited by hand. JSW is the second of two runs with this
+    code; the first had one chart, with a margin in % beside amounts in crore. ICICI was made just before the code
+    check, so it still shows a BSE code that its deck does not print.
+  - The README screenshots are pages 1 and 2 of the ICICI example at 150 dpi.
   - The page-4 tests used to rely on the examples having no page 4; they now remove those sections themselves.
-  - **Known faults, not fixed here.** Listing codes are not checked against the document: with the current prompt
-    four JSW runs of five gave "JSWE IN" as the Bloomberg code, with the old prompt none did. An NSE code copied as
-    "JSWENERGY-EQ" finds nothing at Yahoo, so that report has no market data, as in the JSW example.
+  - Known fault: `charts.build_comparison_panel` can put a "Margin (%)" row next to money amounts.
 
 - **Prompt: drivers and debt, measured live** (2026-12-23, `prompt/drivers-and-debt`; 559 tests):
   - First runs with a live key (gemini-3.5-flash-lite, low effort). Results are in `benchmark/README.md`.
